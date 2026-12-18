@@ -5,25 +5,33 @@ import { UserMenu } from "@/components/Menu/UserMenu";
 import type { WorkspaceTool } from "@/components/SimPaneSwitcher";
 
 interface TopbarProps {
+	workspaceSlug: string | null;
 	displayName: string;
+	rosterName: string | null;
+	canEditRosterName: boolean;
 	email: string;
 	avatarUrl: string | null;
 	isAdmin: boolean;
 	onSwitchProject: () => void;
 	onSelectTool: (tool: WorkspaceTool) => void;
 	onCloseTool: () => void;
+	onRosterNameSaved: () => void;
 	showTools?: boolean;
 	completion?: React.ComponentProps<typeof ProjectMenu>["completion"];
 }
 
 export function Topbar({
+	workspaceSlug,
 	displayName,
+	rosterName,
+	canEditRosterName,
 	email,
 	avatarUrl,
 	isAdmin,
 	onSwitchProject,
 	onSelectTool,
 	onCloseTool,
+	onRosterNameSaved,
 	showTools,
 	completion,
 }: TopbarProps) {
@@ -44,10 +52,14 @@ export function Topbar({
 					completion={completion}
 				/>
 				<UserMenu
+					workspaceSlug={workspaceSlug}
 					displayName={displayName}
+					rosterName={rosterName}
+					canEditRosterName={canEditRosterName}
 					email={email}
 					avatarUrl={avatarUrl}
 					isAdmin={isAdmin}
+					onRosterNameSaved={onRosterNameSaved}
 				/>
 			</div>
 		</header>

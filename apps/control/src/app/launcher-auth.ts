@@ -75,10 +75,13 @@ function launcherIdentityForTicket(
 		.get(grant.user_id);
 	if (!githubAccount) return null;
 	const user = storage.db
-		.query("SELECT id, name, email, image, role FROM user WHERE id = ?")
+		.query(
+			"SELECT id, name, rosterName, email, image, role FROM user WHERE id = ?",
+		)
 		.get(grant.user_id) as {
 		id: string;
 		name: string;
+		rosterName: string | null;
 		email: string;
 		image: string | null;
 		role: string | null;
@@ -86,7 +89,7 @@ function launcherIdentityForTicket(
 	if (!user) return null;
 	const identity = launcherIdentitySchema.safeParse({
 		userId: user.id,
-		displayName: user.name,
+		displayName: user.rosterName?.trim() || user.name,
 		email: user.email,
 		avatarUrl: user.image,
 		role: user.role === "admin" ? "admin" : "student",

@@ -108,6 +108,12 @@ export function WorkspacePage() {
 		}
 	}, [isConsoleModule]);
 
+	useEffect(() => {
+		if (sessionState.status === "ready" && !isConsoleModule && !projectEmpty) {
+			setActiveTool("preview");
+		}
+	}, [isConsoleModule, projectEmpty, sessionState.status]);
+
 	// Bridge: when a gamepad frame arrives, ship the WPILib-mapped state to
 	// the channel. pushState handles its own throttle / heartbeat / diffing,
 	// so we can call it on every frame without burning bandwidth.
@@ -210,6 +216,7 @@ export function WorkspacePage() {
 
 	const onSwapComplete = useCallback(() => {
 		setEditorLoaded(false);
+		setActiveTool("preview");
 		setReloadNonce((n) => n + 1);
 	}, []);
 
@@ -217,6 +224,13 @@ export function WorkspacePage() {
 		sessionState.status === "ready"
 			? sessionState.session.user.displayName
 			: "Loading";
+	const rosterName =
+		sessionState.status === "ready"
+			? sessionState.session.user.rosterName
+			: null;
+	const canEditRosterName =
+		sessionState.status === "ready" &&
+		sessionState.session.user.canEditRosterName;
 	const email =
 		sessionState.status === "ready" ? sessionState.session.user.email : "";
 	const avatarUrl =
@@ -243,13 +257,17 @@ export function WorkspacePage() {
 		<div className="relative flex h-screen flex-col gap-0 bg-background">
 			{isDemo && <DemoBanner />}
 			<Topbar
+				workspaceSlug={workspaceSlug}
 				displayName={displayName}
+				rosterName={rosterName}
+				canEditRosterName={canEditRosterName}
 				email={email}
 				avatarUrl={avatarUrl}
 				isAdmin={isAdmin}
 				onSwitchProject={() => setSwitchOpen(true)}
 				onSelectTool={onSelectTool}
 				onCloseTool={onCloseTool}
+				onRosterNameSaved={() => setReloadNonce((n) => n + 1)}
 				showTools={!isConsoleModule}
 				completion={
 					currentModuleKind === "robot"

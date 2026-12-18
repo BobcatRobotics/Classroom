@@ -22,6 +22,13 @@ export const displayNameSchema = z
 	.min(1, "Display name is required.")
 	.max(80, "Display name must be 80 characters or fewer.");
 
+export const rosterNameRequestSchema = z.object({
+	rosterName: z
+		.string()
+		.max(80, "Roster name must be 80 characters or fewer.")
+		.transform((value) => value.trim() || null),
+});
+
 export const launcherIdentitySchema = z.object({
 	userId: userIdSchema,
 	displayName: displayNameSchema,
@@ -98,6 +105,8 @@ export const sessionResponseSchema = z.object({
 	user: z.object({
 		id: userIdSchema,
 		displayName: z.string(),
+		rosterName: z.string().nullable(),
+		canEditRosterName: z.boolean(),
 		email: z.string(),
 		avatarUrl: z.string().url().nullable(),
 		slug: workspaceSlugSchema,
@@ -484,6 +493,13 @@ export const lessonCompletionStatusResponseSchema = z.object({
 	ok: z.literal(true),
 	eligible: z.boolean(),
 	reason: z.string().nullable(),
+	completion: z
+		.object({
+			id: z.string().min(1),
+			completedAt: z.string(),
+			moduleId: z.string().min(1),
+		})
+		.nullable(),
 	run: z
 		.object({
 			id: z.string().min(1),

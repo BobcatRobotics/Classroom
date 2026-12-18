@@ -64,7 +64,7 @@ describe("POST /api/launcher/lesson-completions", () => {
 	test("stores a desktop completion for the ticket owner and deduplicates retry", async () => {
 		await withApp(async (app) => {
 			const ticket = await issueLaunchTicket(app);
-			const request = () =>
+			const request = (eventId = `completion_${"b".repeat(32)}`) =>
 				app.fetch(
 					new Request("http://localhost/api/launcher/lesson-completions", {
 						method: "POST",
@@ -73,7 +73,7 @@ describe("POST /api/launcher/lesson-completions", () => {
 							"content-type": "application/json",
 						},
 						body: JSON.stringify({
-							eventId: `completion_${"b".repeat(32)}`,
+							eventId,
 							moduleId: "robot-starter",
 							testsTotal: 3,
 							testsPassed: 3,
@@ -92,6 +92,13 @@ describe("POST /api/launcher/lesson-completions", () => {
 			const retryBody = (await retry.json()) as { completionId: string };
 			expect(retry.status).toBe(200);
 			expect(retryBody.completionId).toBe(firstBody.completionId);
+
+			const differentEventRetry = await request(`completion_${"e".repeat(32)}`);
+			const differentEventBody = (await differentEventRetry.json()) as {
+				completionId: string;
+			};
+			expect(differentEventRetry.status).toBe(200);
+			expect(differentEventBody.completionId).toBe(firstBody.completionId);
 
 			const row = app.storage.db
 				.query(

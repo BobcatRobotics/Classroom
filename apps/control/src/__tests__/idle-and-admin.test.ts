@@ -109,7 +109,7 @@ describe("idle lifecycle and admin controls", () => {
 		);
 	});
 
-	test("completion report distinguishes browser and desktop entries", async () => {
+	test("completion report does not duplicate a lesson across browser and desktop", async () => {
 		await withApp(async (app) => {
 			const adminResponse = await login(app, "coach", { role: "admin" });
 			const cookie = cookieFrom(adminResponse);
@@ -161,19 +161,12 @@ describe("idle lifecycle and admin controls", () => {
 					log_url: string | null;
 				}>;
 			};
-			expect(body.rows).toHaveLength(2);
+			expect(body.rows).toHaveLength(1);
 			expect(body.rows).toContainEqual(
 				expect.objectContaining({
 					source: "browser",
 					run_job_id: run.id,
 					log_url: `/admin/run-logs/${run.id}`,
-				}),
-			);
-			expect(body.rows).toContainEqual(
-				expect.objectContaining({
-					source: "desktop",
-					run_job_id: null,
-					log_url: null,
 				}),
 			);
 		});

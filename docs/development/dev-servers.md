@@ -175,9 +175,11 @@ Desktop **Mark lesson completed** events are saved locally before sync and
 retried while the launcher is running. The central mentor report stores them as
 `desktop` source rows without a server workspace or run-job reference; these
 rows contain desktop-reported build/test results, not server-verified runs.
-Existing completion rows remain `browser` source rows, and repeated marks are
-kept as separate entries with the newest completion shown by the latest-only
-report filter.
+Completion state is persistent and keyed by student and module. A repeat mark,
+including a desktop sync retry or a mark from another workspace, returns the
+existing completion without adding another report row. Existing historical
+duplicate rows are retained; new completion marks do not create further ones.
+Completions are permanent and cannot currently be reset or revoked.
 
 The packaged app defaults to `https://coderunner.wiredcats5885.ca`. Developers
 can override the central origin with `CODERUNNER_CENTRAL_URL` for staging or a
@@ -196,8 +198,9 @@ local Demo admin session and should not be used for normal student testing.
 The Electron launcher packages a web shell and local runtime built from the
 current checkout. The build inputs are:
 
-- `apps/launcher/package.json`, `main.cjs`, and `electron-builder.yml` for
-	the app version, desktop process, installer targets, and OS packaging settings.
+- `apps/launcher/package.json`, `main.cjs`, `application-menu.cjs`, and
+	`electron-builder.yml` for the app version, desktop process, installer
+	targets, and OS packaging settings.
 - `apps/launcher/scripts/local-runtime.ts`, bundled with its imported
 	`runtime/` and `apps/control` modules, plus the Bun executable copied from the
 	build host. The packaged app does not need Bun installed separately.

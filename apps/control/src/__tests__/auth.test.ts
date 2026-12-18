@@ -414,6 +414,7 @@ describe("launcher authorization handoff", () => {
 				const user = app.storage.db
 					.query("SELECT id FROM user WHERE email = ?")
 					.get("alice@test.local") as { id: string };
+				app.storage.setRosterName(user.id, "Alice Student");
 				const now = new Date().toISOString();
 				app.storage.db
 					.query(
@@ -508,7 +509,7 @@ describe("launcher authorization handoff", () => {
 					ok: true,
 					identity: {
 						userId: user.id,
-						displayName: "alice",
+						displayName: "Alice Student",
 						email: "alice@test.local",
 						role: "student",
 					},

@@ -23,17 +23,19 @@ export function useLessonCompletion(
 	currentRun: SimStatusResponse["run"] | null,
 	sessionNonce: number,
 ): CompletionState {
-	const [status, setStatus] = useState<LessonCompletionStatusResponse | null>(
-		null,
-	);
+	const [loadedStatus, setLoadedStatus] = useState<{
+		sessionKey: string;
+		status: LessonCompletionStatusResponse;
+	} | null>(null);
 	const [loading, setLoading] = useState(false);
 	const [marking, setMarking] = useState(false);
 	const [message, setMessage] = useState<string | null>(null);
+	const loadRequestRef = useRef(0);
 	const [freshRun, setFreshRun] = useState<{
 		sessionKey: string;
 		runId: string;
 	} | null>(null);
-	const [markedSession, setMarkedSession] = useState<string | null>(null);
+	const sessionKeyRef = useRef<string | null>(null);
 	const lastSeenRun = useRef<{
 		sessionKey: string;
 		runId: string | null;
@@ -45,12 +47,14 @@ export function useLessonCompletion(
 	const runId = currentRun?.runId ?? null;
 	const runStatus = currentRun?.status ?? "idle";
 	const refreshKey = `${sessionKey ?? ""}:${runId ?? ""}:${runStatus}`;
+	sessionKeyRef.current = sessionKey;
+	const status =
+		loadedStatus?.sessionKey === sessionKey ? loadedStatus.status : null;
 
 	useEffect(() => {
 		if (!sessionKey) {
 			lastSeenRun.current = null;
 			setFreshRun(null);
-			setMarkedSession(null);
 			return;
 		}
 		if (!currentRun) return;
@@ -58,7 +62,6 @@ export function useLessonCompletion(
 		if (lastSeenRun.current?.sessionKey !== sessionKey) {
 			lastSeenRun.current = { sessionKey, runId };
 			setFreshRun(null);
-			setMarkedSession(null);
 			return;
 		}
 
@@ -69,10 +72,13 @@ export function useLessonCompletion(
 	}, [currentRun, runId, sessionKey]);
 
 	const load = useCallback(async () => {
-		if (!workspaceSlug || !enabled) {
-			setStatus(null);
+		const requestId = ++loadRequestRef.current;
+		if (!workspaceSlug || !enabled || !sessionKey) {
+			setLoadedStatus(null);
+			setLoading(false);
 			return;
 		}
+		const requestSessionKey = sessionKey;
 		setLoading(true);
 		try {
 			const response = await fetch(
@@ -80,17 +86,30 @@ export function useLessonCompletion(
 				{ credentials: "same-origin" },
 			);
 			if (!response.ok) throw new Error("Unable to check lesson completion.");
-			setStatus(
-				lessonCompletionStatusResponseSchema.parse(await response.json()),
+			const result = lessonCompletionStatusResponseSchema.parse(
+				await response.json(),
 			);
+			if (
+				requestId === loadRequestRef.current &&
+				sessionKeyRef.current === requestSessionKey
+			) {
+				setLoadedStatus({ sessionKey: requestSessionKey, status: result });
+			}
 		} catch (error) {
-			setMessage(
-				error instanceof Error ? error.message : "Unable to check completion.",
-			);
+			if (
+				requestId === loadRequestRef.current &&
+				sessionKeyRef.current === requestSessionKey
+			) {
+				setMessage(
+					error instanceof Error
+						? error.message
+						: "Unable to check completion.",
+				);
+			}
 		} finally {
-			setLoading(false);
+			if (requestId === loadRequestRef.current) setLoading(false);
 		}
-	}, [enabled, workspaceSlug]);
+	}, [enabled, sessionKey, workspaceSlug]);
 
 	useEffect(() => {
 		void refreshKey;
@@ -103,7 +122,8 @@ export function useLessonCompletion(
 		freshRun.runId === runId &&
 		status?.eligible === true &&
 		status.run?.id === freshRun.runId;
-	const completed = markedSession === sessionKey && sessionKey !== null;
+	const completed =
+		status?.completion !== null && status?.completion !== undefined;
 
 	const mark = useCallback(async () => {
 		if (!workspaceSlug || !sessionKey || !eligible || completed) return;
@@ -120,8 +140,21 @@ export function useLessonCompletion(
 				} | null;
 				throw new Error(body?.error ?? "Unable to mark lesson complete.");
 			}
-			lessonCompletionResponseSchema.parse(await response.json());
-			setMarkedSession(sessionKey);
+			const result = lessonCompletionResponseSchema.parse(
+				await response.json(),
+			);
+			loadRequestRef.current += 1;
+			setLoading(false);
+			setLoadedStatus({
+				sessionKey,
+				status: {
+					ok: true,
+					eligible: false,
+					reason: null,
+					completion: result.completion,
+					run: status?.run ?? null,
+				},
+			});
 			setMessage("Lesson marked complete.");
 		} catch (error) {
 			setMessage(
@@ -132,7 +165,7 @@ export function useLessonCompletion(
 		} finally {
 			setMarking(false);
 		}
-	}, [completed, eligible, sessionKey, workspaceSlug]);
+	}, [completed, eligible, sessionKey, status?.run, workspaceSlug]);
 
 	return { status, eligible, completed, loading, marking, message, mark };
 }

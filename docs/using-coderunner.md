@@ -9,8 +9,19 @@ title: Using CodeRunner
 
 1. Sign in.
 2. Click **Switch project**, then load a lesson or import a public GitHub project.
-3. For a lesson, select **Preview** to read its README and follow the
-   instructions. For an imported project, open the files you want to work on.
+3. For a robot lesson or imported project, **Preview** opens automatically when
+   the project loads. Read its README or choose another document to follow the
+   instructions. If the project has no Markdown or HTML documents, Preview
+   explains that and stays available after you add one.
+
+Use **User menu → Edit roster name** to set the name shown in lesson-completion,
+workspace, and container reports. Leave it blank to use your sign-in name.
+Changing it updates the name shown on past reports too. This setting is
+available on the central web server, not in the desktop app.
+
+In the desktop app, standard editor shortcuts such as copy and paste use the
+platform's usual modifier: **Command** on macOS and **Control** on Windows.
+VS Code's own Run/Stop keybindings remain unchanged.
 
 :::warning[Switching projects discards your current workspace]
 
@@ -38,9 +49,13 @@ want to compile and check your code.
 
 For a catalog robot lesson, **Start** also runs its tests. Once the robot has
 started and all tests pass, open **Projects** and choose **Mark lesson
-completed**. Desktop completions sync to the central mentor report when the
-launcher is online; the report labels them **Desktop-reported** because the
-central service cannot independently rerun tests performed on the laptop.
+completed**. The completion and its date are saved to your account, so the
+completed state remains after switching projects or restarting CodeRunner.
+Each student can complete a lesson only once; repeating the action returns the
+existing completion. Completions cannot currently be reset or revoked. Desktop
+completions sync to the central mentor report when the launcher is online; the
+report labels them **Desktop-reported** because the central service cannot
+independently rerun tests performed on the laptop.
 
 ![The Driver Station ready to enable, with Comms and Robot Code green](../website/static/img/screenshots/using-coderunner-ready.png)
 
@@ -49,8 +64,8 @@ central service cannot independently rerun tests performed on the laptop.
 
 Build output and robot output appear in the **Console** tab. Use the top-bar
 **AdvantageScope**, **PathPlanner** and **Preview** tabs to switch the tool
-beside the editor. AdvantageScope opens by default, and switching tabs does not
-reload any of them.
+beside the editor. Preview opens by default for robot projects; switching tabs
+does not reload any of them.
 
 Drag the dividers to resize panes. Use the caret buttons or **User menu → Layout**
 to change the layout.

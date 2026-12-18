@@ -6,6 +6,7 @@ import { useAdminPoll } from "../hooks/useAdminPoll";
 type UserRow = {
 	id: string;
 	name: string;
+	displayName: string;
 	email: string;
 	role: string | null;
 	slug: string | null;
@@ -119,7 +120,7 @@ export function Users() {
 								{users.map((u) => (
 									<tr key={u.id} className="border-b last:border-0">
 										<td className="py-2">{u.email}</td>
-										<td className="py-2">{u.name}</td>
+										<td className="py-2">{u.displayName}</td>
 										<td className="py-2">
 											<span
 												className={`inline-block rounded px-2 py-0.5 text-xs ${

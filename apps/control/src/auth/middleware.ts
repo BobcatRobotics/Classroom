@@ -122,7 +122,10 @@ export async function requireWorkspaceOwnership(
 	storage.touchWorkspace(workspace.id);
 
 	return {
-		user: session.user,
+		user: {
+			...session.user,
+			rosterName: storage.getRosterName(session.user.id),
+		},
 		workspace,
 	};
 }

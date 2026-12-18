@@ -146,6 +146,11 @@ export function createAuth(
 					required: false,
 					input: false,
 				},
+				rosterName: {
+					type: "string",
+					required: false,
+					input: false,
+				},
 			},
 		},
 		advanced: {

@@ -31,12 +31,18 @@ export function notFound(): Response {
 
 export function sessionResponse(
 	auth: AuthContext,
-	options: { demo?: boolean; projectEmpty: boolean },
+	options: {
+		canEditRosterName: boolean;
+		demo?: boolean;
+		projectEmpty: boolean;
+	},
 ): SessionResponse {
 	return {
 		user: {
 			id: auth.user.id,
-			displayName: auth.user.name,
+			displayName: auth.user.rosterName ?? auth.user.name,
+			rosterName: auth.user.rosterName,
+			canEditRosterName: options.canEditRosterName,
 			email: auth.user.email,
 			avatarUrl: auth.user.image,
 			slug: auth.workspace.slug,

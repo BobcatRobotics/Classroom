@@ -46,7 +46,7 @@ type LessonCompletionReportRow = {
 };
 
 const reportSortColumns: Record<string, string> = {
-	user_name: "u.name",
+	user_name: "COALESCE(NULLIF(TRIM(u.rosterName), ''), u.name)",
 	user_slug: "u.slug",
 	lesson_title: "c.lesson_title",
 	completed_at: "c.completed_at",
@@ -118,7 +118,9 @@ function lessonCompletionReportQuery(filters: {
 }
 
 const lessonCompletionReportSelect = `
-	SELECT c.student_id, u.name AS user_name, u.slug AS user_slug,
+	SELECT c.student_id,
+		COALESCE(NULLIF(TRIM(u.rosterName), ''), u.name) AS user_name,
+		u.slug AS user_slug,
 		c.lesson_title, c.completed_at, c.build_succeeded, c.test_passed,
 		c.tests_total, c.tests_passed, c.tests_failed, c.tests_skipped,
 		c.id AS completion_id, c.source, r.id AS run_job_id, r.log_path
@@ -161,10 +163,12 @@ export async function handleAdminRoute(
 	) {
 		const users = storage.db
 			.query(
-				`SELECT DISTINCT u.id, u.name, u.slug
+				`SELECT DISTINCT u.id,
+					COALESCE(NULLIF(TRIM(u.rosterName), ''), u.name) AS name,
+					u.slug
 				 FROM lesson_completions c
 				 JOIN user u ON u.id = c.student_id
-				 ORDER BY u.name, u.slug`,
+				 ORDER BY COALESCE(NULLIF(TRIM(u.rosterName), ''), u.name), u.slug`,
 			)
 			.all();
 		const lessons = storage.db
@@ -535,6 +539,8 @@ export async function handleAdminRoute(
 				`
         SELECT
           u.id, u.name, u.email, u.role, u.slug, u.createdAt, u.updatedAt,
+					u.rosterName,
+					COALESCE(NULLIF(TRIM(u.rosterName), ''), u.name) AS displayName,
 					u.disabledAt,
           w.id AS workspaceId, w.last_accessed_at AS lastSeenAt
         FROM user u
@@ -545,6 +551,8 @@ export async function handleAdminRoute(
 			.all() as Array<{
 			id: string;
 			name: string;
+			rosterName: string | null;
+			displayName: string;
 			email: string;
 			role: string | null;
 			slug: string | null;

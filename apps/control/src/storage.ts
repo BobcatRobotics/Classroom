@@ -99,6 +99,7 @@ export type AuthContext = {
 		id: string;
 		email: string;
 		name: string;
+		rosterName: string | null;
 		image: string | null;
 		role: string;
 		slug: string;
@@ -310,6 +311,22 @@ export class AppStorage {
 			.query("SELECT disabledAt FROM user WHERE id = ?")
 			.get(userId) as { disabledAt: string | null } | null;
 		return !row || row.disabledAt !== null;
+	}
+
+	getRosterName(userId: string): string | null {
+		const row = this.db
+			.query("SELECT rosterName FROM user WHERE id = ?")
+			.get(userId) as { rosterName: string | null } | null;
+		return row?.rosterName?.trim() || null;
+	}
+
+	setRosterName(userId: string, rosterName: string | null): void {
+		const result = this.db
+			.query("UPDATE user SET rosterName = ?, updatedAt = ? WHERE id = ?")
+			.run(rosterName?.trim() || null, nowIso(), userId);
+		if (result.changes !== 1) {
+			throw new Error(`User ${userId} does not exist.`);
+		}
 	}
 
 	/** Create a workspace for a Better Auth user (called on first login). */
@@ -625,7 +642,9 @@ export class AppStorage {
             w.last_accessed_at AS w_last_accessed_at,
             w.current_module AS w_current_module,
             w.current_module_kind AS w_current_module_kind,
-            u.id AS u_id, u.name AS u_name, u.email AS u_email,
+            u.id AS u_id,
+            COALESCE(NULLIF(TRIM(u.rosterName), ''), u.name) AS u_name,
+            u.email AS u_email,
             u.role AS u_role, u.slug AS u_slug,
             cl.workspace_id AS cl_workspace_id, cl.nt4_port,
             cl.vscode_container, cl.vscode_port, cl.halsim_port, cl.code_state AS cl_code_state,
@@ -883,18 +902,17 @@ export class AppStorage {
 		);
 	}
 
-	private nextLessonCompletionTimestamp(
+	getLessonCompletion(
 		studentId: UserId,
 		moduleId: string,
-	): string {
-		const latest = this.db
-			.query(
-				"SELECT completed_at FROM lesson_completions WHERE student_id = ? AND module_id = ? ORDER BY completed_at DESC LIMIT 1",
-			)
-			.get(studentId, moduleId) as { completed_at: string } | null;
-		const now = Date.now();
-		const latestTime = latest ? Date.parse(latest.completed_at) : 0;
-		return new Date(Math.max(now, latestTime + 1)).toISOString();
+	): LessonCompletionRow | null {
+		return (
+			(this.db
+				.query(
+					"SELECT * FROM lesson_completions WHERE student_id = ? AND module_id = ? ORDER BY completed_at ASC LIMIT 1",
+				)
+				.get(studentId, moduleId) as LessonCompletionRow | null) ?? null
+		);
 	}
 
 	createLessonCompletion(input: {
@@ -904,6 +922,12 @@ export class AppStorage {
 		lessonTitle: string;
 	}): LessonCompletionRow | null {
 		const create = this.db.transaction(() => {
+			const existing = this.getLessonCompletion(
+				input.studentId,
+				input.moduleId,
+			);
+			if (existing) return existing;
+
 			const run = this.getLatestQualifyingRun({
 				workspaceId: input.workspaceId,
 				moduleId: input.moduleId,
@@ -911,10 +935,7 @@ export class AppStorage {
 			if (!run) return null;
 
 			const id = randomId("completion");
-			const completedAt = this.nextLessonCompletionTimestamp(
-				input.studentId,
-				input.moduleId,
-			);
+			const completedAt = nowIso();
 			const source = this.config.centralRuntimeTicket ? "desktop" : "browser";
 			this.db
 				.query(
@@ -975,11 +996,14 @@ export class AppStorage {
 				.get(input.studentId, input.eventId) as LessonCompletionRow | null;
 			if (existing) return existing;
 
-			const id = randomId("completion");
-			const completedAt = this.nextLessonCompletionTimestamp(
+			const existingForModule = this.getLessonCompletion(
 				input.studentId,
 				input.moduleId,
 			);
+			if (existingForModule) return existingForModule;
+
+			const id = randomId("completion");
+			const completedAt = nowIso();
 			const completion = this.db
 				.query(
 					`INSERT INTO lesson_completions (

@@ -14,6 +14,7 @@ const { createHash, randomBytes } = require("node:crypto");
 const { createServer } = require("node:http");
 const { homedir } = require("node:os");
 const { join } = require("node:path");
+const { createApplicationMenuTemplate } = require("./application-menu.cjs");
 
 const appTitle = `CodeRunner v${app.getVersion()}`;
 const hasSingleInstance = app.requestSingleInstanceLock();
@@ -519,15 +520,11 @@ function startRuntime() {
 function installApplicationMenu() {
 	Menu.setApplicationMenu(
 		Menu.buildFromTemplate([
-			{
-				label: appTitle,
-				submenu: [
-					{ label: "Repair runtime", click: () => void repairRuntime() },
-					{ label: "Collect diagnostics", click: () => void showDiagnostics() },
-					{ type: "separator" },
-					{ role: "quit", label: "Quit CodeRunner" },
-				],
-			},
+			...createApplicationMenuTemplate({
+				appTitle,
+				onRepairRuntime: () => void repairRuntime(),
+				onCollectDiagnostics: () => void showDiagnostics(),
+			}),
 		]),
 	);
 }
