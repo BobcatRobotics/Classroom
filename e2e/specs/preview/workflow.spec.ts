@@ -70,7 +70,7 @@ test.describe("preview workflow", () => {
 		// Search by folder, then open the generated report.
 		await page.getByTestId("preview-picker").click();
 		await page.getByPlaceholder("Search documents…").fill("reports test index");
-		await page.getByRole("option").first().click();
+		await page.getByRole("listbox").getByRole("option").first().click();
 
 		await expect(previewFrame(page).locator("#report-heading")).toHaveText(
 			"Test Summary",
@@ -106,7 +106,7 @@ test.describe("preview workflow", () => {
 
 		await page.getByTestId("preview-picker").click();
 		await page.getByPlaceholder("Search documents…").fill("reports test index");
-		await page.getByRole("option").first().click();
+		await page.getByRole("listbox").getByRole("option").first().click();
 		await expect(previewFrame(page).locator("#report-heading")).toHaveCSS(
 			"color",
 			"rgb(0, 128, 0)",
@@ -154,7 +154,7 @@ test.describe("preview workflow", () => {
 		// The new file is immediately selectable.
 		await page.getByTestId("preview-picker").click();
 		await page.getByPlaceholder("Search documents…").fill("NEWLY-ADDED");
-		await expect(page.getByRole("option")).toHaveCount(1);
+		await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(1);
 	});
 
 	test("Refresh returns a scrolled document to the top", async ({
@@ -245,7 +245,7 @@ test.describe("preview workflow", () => {
 		).toBeVisible();
 		await page.getByTestId("preview-picker").click();
 		await page.getByPlaceholder("Search documents…").fill("Other");
-		await page.getByRole("option").first().click();
+		await page.getByRole("listbox").getByRole("option").first().click();
 		await expect(previewFrame(page).locator("h1").first()).toHaveText(
 			"Other project",
 		);
