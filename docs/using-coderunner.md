@@ -23,6 +23,29 @@ In the desktop app, standard editor shortcuts such as copy and paste use the
 platform's usual modifier: **Command** on macOS and **Control** on Windows.
 VS Code's own Run/Stop keybindings remain unchanged.
 
+## Install editor extensions
+
+Open **Extensions** from the editor's activity bar, search the Open VSX
+registry, and choose **Install**. Extensions are saved in your personal
+CodeRunner workspace, so they remain installed when you switch projects or
+restart CodeRunner.
+
+CodeRunner uses Open VSX, not Microsoft's Visual Studio Marketplace. Most
+community extensions are available there, but not every Marketplace extension
+is published to Open VSX. Microsoft's [Marketplace terms of
+use](https://aka.ms/vsmarketplace-ToU) restrict its offerings to Visual Studio
+products and services. Some extensions also require desktop-only APIs that are
+not supported in a browser editor.
+
+:::warning[Install extensions you trust]
+
+An extension runs code inside your workspace container and can read or change
+your project and workspace settings, use the container's network access, and
+consume its resources. It does not run on the shared CodeRunner control plane;
+workspaces remain isolated from one another.
+
+:::
+
 :::warning[Switching projects discards your current workspace]
 
 Switching or resetting replaces your current files. For an imported project,

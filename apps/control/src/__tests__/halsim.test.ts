@@ -96,6 +96,7 @@ describe("HalSimBridge", () => {
 			">new_data": true,
 		});
 		expect(messages.at(-1)?.data).toMatchObject({
+			">robotMode": 1,
 			">autonomous": true,
 			">test": false,
 			">new_data": true,
@@ -103,6 +104,105 @@ describe("HalSimBridge", () => {
 		expect(bridge.getSnapshot(workspaceId).driverStation).toMatchObject({
 			enabled: false,
 			mode: "auto",
+		});
+	});
+
+	test("reads robotMode and sends the matching value when enabling", () => {
+		const sockets: FakeWebSocket[] = [];
+		const workspaceId = "ws_0123456789abcdef0123456789abcdef";
+		const bridge = new HalSimBridge({
+			webSocketFactory: () => {
+				const socket = new FakeWebSocket();
+				sockets.push(socket);
+				return socket as unknown as WebSocket;
+			},
+		});
+
+		bridge.ensureConnected(workspaceId, 34000);
+		const socket = sockets[0]!;
+		socket.open();
+		socket.message({
+			type: "DriverStation",
+			device: "",
+			data: { ">robotMode": 3, ">autonomous": false, ">test": true },
+		});
+		expect(bridge.getSnapshot(workspaceId).driverStation.mode).toBe("test");
+
+		bridge.applyDriverStationPatch(workspaceId, 34000, { enabled: true });
+		const message = JSON.parse(socket.sent.at(-1)!) as {
+			data: Record<string, unknown>;
+		};
+		expect(message.data).toMatchObject({
+			">enabled": true,
+			">robotMode": 3,
+			">autonomous": false,
+			">test": true,
+		});
+	});
+
+	test("publishes and selects OpModes without lossy numeric IDs", () => {
+		const sockets: FakeWebSocket[] = [];
+		const workspaceId = "ws_0123456789abcdef0123456789abcdef";
+		const bridge = new HalSimBridge({
+			webSocketFactory: () => {
+				const socket = new FakeWebSocket();
+				sockets.push(socket);
+				return socket as unknown as WebSocket;
+			},
+		});
+
+		bridge.ensureConnected(workspaceId, 34000);
+		const socket = sockets[0]!;
+		socket.open();
+		socket.message({
+			type: "DriverStation",
+			device: "",
+			data: {
+				"<opModes": [
+					{
+						id: "900719925474099312345",
+						name: "Drive Straight",
+						group: "Drive",
+						description: "Drive forward",
+						robotMode: 1,
+					},
+				],
+				">opMode": "900719925474099312345",
+				">enabled": true,
+			},
+		});
+
+		expect(bridge.getSnapshot(workspaceId).driverStation).toMatchObject({
+			enabled: true,
+			opMode: "900719925474099312345",
+			opModes: [
+				{
+					id: "900719925474099312345",
+					name: "Drive Straight",
+					robotMode: 1,
+				},
+			],
+		});
+
+		bridge.applyDriverStationPatch(workspaceId, 34000, {
+			mode: "auto",
+			opMode: "900719925474099312345",
+		});
+
+		const messages = socket.sent.map(
+			(raw) => JSON.parse(raw) as { data: Record<string, unknown> },
+		);
+		expect(messages.at(-3)?.data).toMatchObject({
+			">enabled": false,
+		});
+		expect(messages.at(-2)?.data).toMatchObject({
+			">robotMode": 1,
+			">autonomous": true,
+			">test": false,
+		});
+		expect(messages.at(-1)?.data).toMatchObject({
+			">opMode": "900719925474099312345",
+			">new_data": true,
 		});
 	});
 

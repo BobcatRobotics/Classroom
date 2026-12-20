@@ -210,6 +210,13 @@ export const allianceStationSchema = z.enum([
 	"blue2",
 	"blue3",
 ]);
+export const opModeSchema = z.object({
+	id: z.string().regex(/^(0|[1-9][0-9]*)$/),
+	name: z.string(),
+	group: z.string(),
+	description: z.string(),
+	robotMode: z.number().int().min(0).max(3),
+});
 export const bridgeConnectionSchema = z.enum([
 	"connected",
 	"reconnecting",
@@ -226,6 +233,10 @@ export const driverStationPatchSchema = z
 		mode: dsModeSchema.optional(),
 		eStopped: z.boolean().optional(),
 		alliance: allianceStationSchema.optional(),
+		opMode: z
+			.string()
+			.regex(/^(?:$|0|[1-9][0-9]*)$/)
+			.optional(),
 	})
 	.refine((value) => Object.keys(value).length > 0, {
 		message: "At least one Driver Station field is required.",
@@ -282,6 +293,8 @@ export const simStatusResponseSchema = z.object({
 		mode: dsModeSchema,
 		eStopped: z.boolean(),
 		alliance: allianceStationSchema,
+		opMode: z.string(),
+		opModes: z.array(opModeSchema),
 	}),
 	comms: z.object({
 		canEnable: z.boolean(),
@@ -351,6 +364,7 @@ export type SimRunStatus = z.infer<typeof simRunStatusSchema>;
 export type SimRunCommand = z.infer<typeof simRunCommandSchema>;
 export type DsMode = z.infer<typeof dsModeSchema>;
 export type AllianceStation = z.infer<typeof allianceStationSchema>;
+export type OpMode = z.infer<typeof opModeSchema>;
 export type BridgeConnection = z.infer<typeof bridgeConnectionSchema>;
 export type SimRunCommandRequest = z.infer<typeof simRunCommandRequestSchema>;
 export type DriverStationPatch = z.infer<typeof driverStationPatchSchema>;

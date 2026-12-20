@@ -28,7 +28,8 @@ fi
 
 sed -i 's/\r$//' gradlew 2>/dev/null || true
 chmod +x gradlew 2>/dev/null || true
-rm -f "$log_file"
+# Truncate in place (no rm) so a follower never sees the log vanish and reappear.
+: >"$log_file"
 
 # HALSim WebSocket server: bind to all interfaces so the host can reach it
 # through the published loopback port. Port is configurable via HALSIMWS_PORT

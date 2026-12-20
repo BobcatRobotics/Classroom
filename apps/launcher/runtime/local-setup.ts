@@ -9,7 +9,8 @@ export type DockerCommandResult = {
 };
 
 export const LOCAL_CODE_IMAGE =
-	"docker.io/bobcatrobotics/coderunner-workspace:v2027.0.8";
+	// "docker.io/bobcatrobotics/coderunner-workspace:v2027.0.8";
+	"coderunner-workspace:local-2027.0.9";
 
 export type LocalHost = {
 	platform: string;

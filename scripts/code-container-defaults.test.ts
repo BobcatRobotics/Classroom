@@ -108,6 +108,17 @@ describe("Code container VS Code defaults", () => {
 		expect(contents).not.toContain("gallery.vsassets.io");
 	});
 
+	test("keeps the student Extensions view connected to Open VSX", async () => {
+		const contents = await readFile(dockerfile, "utf8");
+
+		expect(contents).toContain(
+			'.extensionsGallery.serviceUrl == "https://open-vsx.org/vscode/gallery"',
+		);
+		expect(contents).toContain(
+			'.extensionsGallery.itemUrl == "https://open-vsx.org/vscode/item"',
+		);
+	});
+
 	test("trusts repository LF normalization at image build time", async () => {
 		const contents = await readFile(dockerfile, "utf8");
 

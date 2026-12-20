@@ -1,5 +1,9 @@
 # Robot Starter
 
+> **Known issue:** this starter is pinned to an AdvantageKit alpha release that
+> has no version for WPILib 2027.1-1.0-beta, so it does not build yet. Use the
+> **OpMode Starter** until AdvantageKit publishes a compatible release.
+
 A minimal WPILib command-based robot wired up with [AdvantageKit](https://docs.advantagekit.org)
 logging. This is your starting point for writing robot code that runs in
 simulation.

@@ -11,7 +11,7 @@ Merged per-student container for V2. Combines VSCodium reh-web (`codium-server`)
 | Project JDK | Temurin 25.0.4.1+1 | GPL-2.0 w/ Classpath Exception | Gradle, Java compilation, and robot simulation |
 | Tooling JDK | Temurin 21.0.12.1+1 | GPL-2.0 w/ Classpath Exception | Java language server runtime |
 | redhat.java | 1.55.0 | EPL-2.0 | Java language support (JDT LS) |
-| vscode-wpilib | 2027.0.0-alpha-7 | BSD-3-Clause | WPILib project tooling |
+| vscode-wpilib | 2027.1.1-beta-1 | BSD-3-Clause | WPILib project tooling |
 | Java Extension Pack | 0.31.1 | MIT | Debugger, test runner, Maven/Gradle, project manager |
 | Spotless Gradle | 1.2.1 | MIT | Code formatting via Spotless |
 | Gradle cache | Primed from template | BSD-3-Clause (WPILib) | Fast first builds (~seconds vs ~minutes) |

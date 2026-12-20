@@ -49,6 +49,11 @@ RUN apt-get update -qq \
         jq procps wget \
     && rm -rf /var/lib/apt/lists/*
 
+# Keep the user-facing Extensions view bked by the Open VSX registry.
+# Keep the user-facing Extensions view backed by the Open VSX registry.
+RUN jq -e '.extensionsGallery.serviceUrl == "https://open-vsx.org/vscode/gallery" and .extensionsGallery.itemUrl == "https://open-vsx.org/vscode/item"' \
+    /app/vscodium-web/product.json > /dev/null
+    
 # ── GitHub CLI (gh) ────────────────────────────────────────────────────
 # Installed from GitHub's apt repo. Student auth (gh auth login) persists in
 # ~/.config/gh under HOME=/config, which is the per-workspace bind mount.
@@ -109,7 +114,7 @@ RUN chmod +x /etc/s6-overlay/s6-rc.d/init-frc-setup/run \
 
 # ── Download and install VS Code extensions ────────────────────────────
 ARG REDHAT_JAVA_VERSION=1.55.0
-ARG WPILIB_EXT_VERSION=2027.0.0-alpha-7
+ARG WPILIB_EXT_VERSION=2027.1.1-beta-1
 ARG JAVA_DEBUG_VERSION=0.59.0
 ARG JAVA_TEST_VERSION=0.46.0
 ARG MAVEN_VERSION=0.45.3
@@ -174,10 +179,12 @@ RUN mkdir -p /opt/frc-gradle-cache /workspace \
     && chown -R abc:abc /opt/frc-gradle-cache /workspace
 
 # WPILib 2027 templates and the bundled catalog both use permwrapper/dists,
-# so the primed Gradle cache is used directly at runtime.
+# so the primed Gradle cache is used directly at runtime. The OpMode starter
+# is built because it needs only WPILib artifacts; robot-starter is not primed
+# while its AdvantageKit vendordep has no release for the 2027.1 WPILib beta.
 USER abc
 WORKDIR /workspace
-RUN cp -a /opt/frc-catalog/modules/robot-starter /workspace/template \
+RUN cp -a /opt/frc-catalog/modules/opmode-starter /workspace/template \
     && cd /workspace/template \
     && chmod +x gradlew \
     && GRADLE_USER_HOME=/opt/frc-gradle-cache ./gradlew --no-daemon --console=plain build \

@@ -88,11 +88,14 @@ function dockerRunScript(): string {
 		'log_file="${SIM_LOG_FILE:-$HOME/sim.log}"',
 		// biome-ignore lint/suspicious/noTemplateCurlyInString: shell parameter expansion, not JS template literal
 		'pid_file="${SIM_PID_FILE:-$HOME/sim.pid}"',
+		// Ubuntu 26.04 ships uutils as `tail`, which silently drops the sim log
+		// stream during startup; prefer the GNU binary kept as `gnutail`.
+		'tail_bin="$(command -v gnutail || command -v tail)"',
 		"trap '/usr/local/bin/stop-sim.sh >/dev/null 2>&1 || true' TERM INT",
 		"/usr/local/bin/stop-sim.sh || true",
 		"/usr/local/bin/start-sim.sh",
 		'pid="$(cat "$pid_file")"',
-		'tail --pid="$pid" -n +1 -F "$log_file"',
+		'"$tail_bin" --pid="$pid" -n +1 -F "$log_file"',
 		'if grep -q "BUILD FAILED" "$log_file" 2>/dev/null; then exit 1; fi',
 	].join("\n");
 }

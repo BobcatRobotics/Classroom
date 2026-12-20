@@ -3,6 +3,7 @@ import type {
 	BridgeConnection,
 	DriverStationPatch,
 	DsMode,
+	OpMode,
 	WorkspaceId,
 } from "@frc-coderunner/contracts";
 import { getLogger } from "./logging";
@@ -21,6 +22,8 @@ export type DriverStationState = {
 	mode: DsMode;
 	eStopped: boolean;
 	alliance: AllianceStation;
+	opMode: string;
+	opModes: OpMode[];
 };
 
 export type HalSimBridgeSnapshot = {
@@ -70,6 +73,8 @@ const DEFAULT_DRIVER_STATION: DriverStationState = {
 	mode: "teleop",
 	eStopped: false,
 	alliance: "blue1",
+	opMode: "",
+	opModes: [],
 };
 
 function upstreamUrlFor(value: string | number): string {
@@ -105,6 +110,30 @@ function parseDsMode(
 	return current;
 }
 
+function robotModeFor(mode: DsMode): number {
+	switch (mode) {
+		case "auto":
+			return 1;
+		case "teleop":
+			return 2;
+		case "test":
+			return 3;
+	}
+}
+
+function parseRobotMode(value: unknown): DsMode | null {
+	switch (value) {
+		case 1:
+			return "auto";
+		case 2:
+			return "teleop";
+		case 3:
+			return "test";
+		default:
+			return null;
+	}
+}
+
 function readDsField(
 	data: Record<string, unknown>,
 	...names: string[]
@@ -118,6 +147,36 @@ function readDsField(
 		}
 	}
 	return undefined;
+}
+
+function parseOpModes(value: unknown): OpMode[] {
+	if (!Array.isArray(value)) return [];
+	return value.flatMap((entry) => {
+		if (typeof entry !== "object" || entry === null) return [];
+		const record = entry as Record<string, unknown>;
+		if (
+			typeof record.id !== "string" ||
+			!/^(0|[1-9][0-9]*)$/.test(record.id) ||
+			typeof record.name !== "string" ||
+			typeof record.group !== "string" ||
+			typeof record.description !== "string" ||
+			typeof record.robotMode !== "number" ||
+			!Number.isInteger(record.robotMode) ||
+			record.robotMode < 0 ||
+			record.robotMode > 3
+		) {
+			return [];
+		}
+		return [
+			{
+				id: record.id,
+				name: record.name,
+				group: record.group,
+				description: record.description,
+				robotMode: record.robotMode,
+			},
+		];
+	});
 }
 
 function defaultSnapshot(): HalSimBridgeSnapshot {
@@ -215,6 +274,7 @@ export class HalSimBridge extends ReconnectingWsBridge<
 		if (patch.mode !== undefined) {
 			next.mode = patch.mode;
 			this.sendDs(entry, {
+				">robotMode": robotModeFor(patch.mode),
 				">autonomous": patch.mode === "auto",
 				">test": patch.mode === "test",
 				">new_data": true,
@@ -225,6 +285,18 @@ export class HalSimBridge extends ReconnectingWsBridge<
 			next.alliance = patch.alliance;
 			this.sendDs(entry, {
 				">station": STATION_VALUES[patch.alliance],
+				">new_data": true,
+			});
+		}
+
+		if (patch.opMode !== undefined) {
+			if (next.enabled) {
+				this.sendDs(entry, { ">enabled": false, ">new_data": true });
+				next.enabled = false;
+			}
+			next.opMode = patch.opMode;
+			this.sendDs(entry, {
+				">opMode": patch.opMode,
 				">new_data": true,
 			});
 		}
@@ -245,6 +317,7 @@ export class HalSimBridge extends ReconnectingWsBridge<
 			next.enabled = patch.enabled && !next.eStopped;
 			this.sendDs(entry, {
 				">enabled": next.enabled,
+				">robotMode": robotModeFor(next.mode),
 				">autonomous": next.mode === "auto",
 				">test": next.mode === "test",
 				">new_data": true,
@@ -425,7 +498,10 @@ export class HalSimBridge extends ReconnectingWsBridge<
 		}
 		const auto = readDsField(data, "autonomous");
 		const test = readDsField(data, "test");
-		if (typeof auto === "boolean" || typeof test === "boolean") {
+		const robotMode = parseRobotMode(readDsField(data, "robotMode"));
+		if (robotMode !== null) {
+			next.mode = robotMode;
+		} else if (typeof auto === "boolean" || typeof test === "boolean") {
 			next.mode = parseDsMode(auto, test, next.mode);
 		}
 		const eStopValue = readDsField(data, "estop", "eStop");
@@ -438,6 +514,14 @@ export class HalSimBridge extends ReconnectingWsBridge<
 		const stationValue = readDsField(data, "station", "allianceStationId");
 		if (stationValue !== undefined) {
 			next.alliance = parseStation(stationValue);
+		}
+		const opModeValue = readDsField(data, "opMode");
+		if (typeof opModeValue === "string") {
+			next.opMode = opModeValue;
+		}
+		const opModesValue = readDsField(data, "opModes");
+		if (opModesValue !== undefined) {
+			next.opModes = parseOpModes(opModesValue);
 		}
 
 		entry.driverStation = next;

@@ -16,6 +16,14 @@
 			"subdir": "modules/robot-starter",
 			"kind": "robot",
 			"order": 20
+		},
+		{
+			"id": "opmode-starter",
+			"title": "OpMode Starter",
+			"description": "A minimal WPILib project with Autonomous, Teleop, and Utility OpModes you pick from the Driver Station.",
+			"subdir": "modules/opmode-starter",
+			"kind": "robot",
+			"order": 30
 		}
 	]
 }

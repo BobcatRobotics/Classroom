@@ -11,13 +11,13 @@ endorse or are affiliated with CodeRunner.
 
 | Component | Version | License | Where it ships |
 | --- | --- | --- | --- |
-| [AdvantageScope](https://github.com/Mechanical-Advantage/AdvantageScope) (**modified**) | v26.0.2 | BSD-3-Clause | AS Lite assets compiled into the control image |
+| [AdvantageScope](https://github.com/Mechanical-Advantage/AdvantageScope) (**modified**) | v27.0.0-beta-1 | BSD-3-Clause | AS Lite assets compiled into the control image |
 | [PathPlanner](https://github.com/mjansen4857/pathplanner) (**modified**) | release artifact | MIT | web assets bundled into the control image |
 | [VSCodium](https://github.com/VSCodium/vscodium) / Code – OSS (**modified**) | 1.126.04524 | MIT | `reh-web` build, base of the workspace image |
 | [linuxserver/vscodium-web](https://github.com/linuxserver/docker-vscodium-web) image | 1.126.04524-ls35 | GPL-3.0 | base image, unmodified |
 | [Eclipse Temurin JDK](https://adoptium.net/) | 17.0.15+6 and 21.0.12.1+1 | GPL-2.0 with Classpath Exception | project/simulation and JDT LS runtimes in the workspace image |
-| [WPILib](https://github.com/wpilibsuite/allwpilib) | 2026 | BSD-3-Clause | jars primed into the workspace image's Gradle cache |
-| [vscode-wpilib](https://github.com/wpilibsuite/vscode-wpilib) | 2026.1.1 | BSD-3-Clause | extension bundled in the workspace image |
+| [WPILib](https://github.com/wpilibsuite/allwpilib) | 2027.1-1.0-beta | BSD-3-Clause | jars primed into the workspace image's Gradle cache |
+| [vscode-wpilib](https://github.com/wpilibsuite/vscode-wpilib) | 2027.1.1-beta-1 | BSD-3-Clause | extension bundled in the workspace image |
 | [AdvantageKit](https://github.com/Mechanical-Advantage/AdvantageKit) | — | BSD-3-Clause | referenced by the bundled `robot-starter` lesson |
 | [redhat.java](https://github.com/redhat-developer/vscode-java) | 1.55.0 | EPL-2.0 | extension bundled in the workspace image |
 | [vscjava.\*](https://github.com/microsoft/vscode-java-pack) Java extensions | see Dockerfile | MIT | extensions bundled in the workspace image |

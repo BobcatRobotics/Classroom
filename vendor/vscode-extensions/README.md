@@ -9,7 +9,7 @@ This directory documents the VS Code extensions bundled into the V2 code contain
 | Extension | Version | Source |
 |---|---|---|
 | redhat.java (Language Support for Java) | 1.55.0 | [Open VSX](https://open-vsx.org/api/redhat/java/1.55.0/file/redhat.java-1.55.0.vsix) |
-| wpilibsuite.vscode-wpilib (WPILib) | 2026.1.1 | [GitHub Releases](https://github.com/wpilibsuite/vscode-wpilib/releases/download/v2026.1.1/vscode-wpilib-2026.1.1.vsix) |
+| wpilibsuite.vscode-wpilib (WPILib) | 2027.0.0-alpha-8 | [GitHub Releases](https://github.com/wpilibsuite/vscode-wpilib/releases/download/v2027.0.0-alpha-8/vscode-wpilib-2027.0.0-alpha-8.vsix) |
 
 ### Java Extension Pack (meta-pack + individual extensions)
 
@@ -32,7 +32,7 @@ This directory documents the VS Code extensions bundled into the V2 code contain
 
 - **redhat.java 1.55.0**: Published by Red Hat on Open VSX. It and the current Java Debug bundles require JDT LS to run on Java 21; CodeRunner retains Java 17 separately for WPILib projects and simulation (Decision 038).
 
-- **vscode-wpilib 2026.1.1**: Published by wpilibsuite on GitHub Releases. WPILib Kickoff release for the 2026 season. Pure JS/TS extension. Verified in Stage 0 spike (Decision 011).
+- **vscode-wpilib 2027.0.0-alpha-8**: Published by wpilibsuite on GitHub Releases. Pure JS/TS extension. Verified from the pinned release artifact.
 
 - **Java Extension Pack + sub-extensions**: Published by Microsoft/vscjava on Open VSX. The pack and all required extensions are installed from pinned VSIXs for offline use. The image build disables gallery dependency resolution and verifies the resulting extension manifest, preventing the pack or `extensionDependencies` from replacing those pins.
 

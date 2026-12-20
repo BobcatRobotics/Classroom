@@ -80,18 +80,23 @@ students:
 Make sure students understand that lesson work is scratch work. If they want to
 keep something, they should copy it out or move to an imported team project.
 
-## The two bundled demo modules
+## The bundled demo modules
 
-The bundled catalog ships with two modules that exercise the main workflows:
+The bundled catalog ships with three modules that exercise the main workflows:
 
 - **Hello, World**: a bare-bones Java project to make sure everything works. 
   The student uses the editor's **Run** button; no robot simulation is involved.
 - **Robot Starter**: a minimal WPILib command-based robot project. The student
   can edit code, run a simulation, inspect telemetry, and open PathPlanner.
+  It uses AdvantageKit, which has no release for the WPILib 2027.1 beta yet, so
+  it does not build until AdvantageKit publishes one.
+- **OpMode Starter**: a minimal WPILib project built on `OpModeRobot`, with
+  Autonomous, Teleop, and Utility OpModes the student picks from the Driver
+  Station before enabling the robot.
 
 ![The bundled lesson catalog: Hello, World and Robot Starter modules](../../website/static/img/screenshots/lesson-catalog-modules.png)
 
-These two also illustrate the two lesson **kinds** (`plain-java` and `robot`)
+These modules also illustrate the two lesson **kinds** (`plain-java` and `robot`)
 that you will use when authoring your own modules. See
 [Authoring Lesson Modules](./authoring-modules.md) for the difference and how to
 build each one.

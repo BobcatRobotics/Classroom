@@ -5,7 +5,7 @@ import { fetchPathPlannerDist } from "../../../scripts/fetch-pathplanner-dist";
 const launcherDir = resolve(import.meta.dir, "..");
 const repoRoot = resolve(launcherDir, "../..");
 const distDir = resolve(launcherDir, "dist", "advantagescope");
-const DEFAULT_ASCOPE_RELEASE_TAG = "v27.0.0-alpha-6";
+const DEFAULT_ASCOPE_RELEASE_TAG = "v27.0.0-beta-1";
 
 export function assertAscopeReleaseTag(
 	version: string,

@@ -21,7 +21,7 @@ Two real examples to read alongside this page:
   the maintainer's own team lessons, structured exactly as described here.
 - **The bundled demo catalog:**
   [`catalog/` in the CodeRunner repo](https://github.com/mathewdunne/CodeRunner/tree/main/catalog),
-  the two demo modules baked into the app.
+  the demo modules baked into the app.
 
 ## Repository layout
 
