@@ -183,6 +183,11 @@ including a desktop sync retry or a mark from another workspace, returns the
 existing completion without adding another report row. Existing historical
 duplicate rows are retained; new completion marks do not create further ones.
 Completions are permanent and cannot currently be reset or revoked.
+Manual admin completions flow in the other direction: the desktop runtime
+retrieves them using its launch grant, stores them for the signed-in central
+user, and retries when the server is unavailable. They have no claimed test
+results and retain the server's completion time and optional student-visible
+reason.
 
 The packaged app defaults to `https://coderunner.wiredcats5885.ca`. Developers
 can override the central origin with `CODERUNNER_CENTRAL_URL` for staging or a

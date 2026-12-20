@@ -19,6 +19,15 @@ workspace, and container reports. Leave it blank to use your sign-in name.
 Changing it updates the name shown on past reports too. This setting is
 available on the central web server, not in the desktop app.
 
+Use **Report a problem** to report a lesson or CodeRunner problem. This opens a
+prefilled GitHub issue for you to review and submit; GitHub sign-in is required.
+Issues are public. The issue includes the report category, browser or desktop
+environment, CodeRunner version when available, and the current lesson ID for
+lesson reports. Project files, logs, and build reports are not collected,
+backed up, or synced by this feature. Only share materials after reviewing
+them for private information. Submitted issues are not automatically added to
+a GitHub project board.
+
 In the desktop app, standard editor shortcuts such as copy and paste use the
 platform's usual modifier: **Command** on macOS and **Control** on Windows.
 VS Code's own Run/Stop keybindings remain unchanged.
@@ -84,6 +93,11 @@ existing completion. Completions cannot currently be reset or revoked. Desktop
 completions sync to the central mentor report when the launcher is online; the
 report labels them **Desktop-reported** because the central service cannot
 independently rerun tests performed on the laptop.
+
+An admin may also mark any catalog lesson complete for you. The **Projects**
+menu shows the completion date and time and any note they included. In the
+desktop app, manual completions sync from the server when you sign in and while
+the app is online; it may take a short time for the menu to refresh.
 
 ![The Driver Station ready to enable, with Comms and Robot Code green](../website/static/img/screenshots/using-coderunner-ready.png)
 

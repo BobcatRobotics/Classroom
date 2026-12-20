@@ -1,4 +1,9 @@
-import { desktopLessonCompletionSyncSchema } from "@frc-coderunner/contracts";
+import {
+	desktopLessonCompletionSyncSchema,
+	manualLessonCompletionSyncResponseSchema,
+	type UserId,
+} from "@frc-coderunner/contracts";
+import { DEMO_USER_ID } from "./auth/demo";
 import { getLogger } from "./logging";
 import type { AppStorage } from "./storage";
 
@@ -77,6 +82,37 @@ export class LessonCompletionSync {
 			}
 		} catch (error) {
 			log.warn("desktop lesson completion sync will retry", {
+				err: error instanceof Error ? error : new Error(String(error)),
+			});
+		}
+		try {
+			const response = await this.fetchImpl(this.endpoint, {
+				headers: { Authorization: `Bearer ${this.runtimeTicket}` },
+				signal: AbortSignal.timeout(10_000),
+			});
+			if (!response.ok) {
+				throw new Error(
+					`Central completion download returned ${response.status}.`,
+				);
+			}
+			const result = manualLessonCompletionSyncResponseSchema.parse(
+				await response.json(),
+			);
+			if (
+				!this.storage.config.localIdentity?.userId ||
+				result.userId !== this.storage.config.localIdentity.userId
+			) {
+				throw new Error(
+					"Central completion owner does not match the signed-in user.",
+				);
+			}
+			this.storage.importManualLessonCompletions(
+				DEMO_USER_ID as UserId,
+				result.userId,
+				result.completions,
+			);
+		} catch (error) {
+			log.warn("desktop manual lesson completion sync will retry", {
 				err: error instanceof Error ? error : new Error(String(error)),
 			});
 		} finally {

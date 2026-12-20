@@ -117,6 +117,12 @@ export function useLessonCompletion(
 		void load();
 	}, [load, refreshKey]);
 
+	useEffect(() => {
+		if (!sessionKey) return;
+		const timer = setInterval(() => void load(), 15_000);
+		return () => clearInterval(timer);
+	}, [load, sessionKey]);
+
 	const eligible =
 		freshRun?.sessionKey === sessionKey &&
 		freshRun.runId === runId &&

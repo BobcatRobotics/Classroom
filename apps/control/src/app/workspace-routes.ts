@@ -318,6 +318,10 @@ export async function handleWorkspaceRoute(
 				canEditRosterName,
 				demo: storage.config.demo && !storage.config.localIdentity,
 				projectEmpty,
+				runtime: {
+					kind: storage.config.runtimeKind,
+					version: storage.config.runtimeVersion,
+				},
 			}),
 		);
 	}
@@ -556,10 +560,7 @@ export async function handleWorkspaceRoute(
 	}
 
 	if (suffix === "/api/completion/status" && request.method === "GET") {
-		if (
-			auth.workspace.current_module === null ||
-			auth.workspace.current_module_kind !== "robot"
-		) {
+		if (auth.workspace.current_module === null) {
 			return jsonResponse({
 				ok: true,
 				eligible: false,
@@ -581,7 +582,18 @@ export async function handleWorkspaceRoute(
 					id: completion.id,
 					completedAt: completion.completed_at,
 					moduleId: completion.module_id,
+					source: completion.source,
+					reason: completion.manual_reason,
 				},
+				run: null,
+			});
+		}
+		if (auth.workspace.current_module_kind !== "robot") {
+			return jsonResponse({
+				ok: true,
+				eligible: false,
+				reason: "Only robot lessons can be marked complete by students.",
+				completion: null,
 				run: null,
 			});
 		}
@@ -640,6 +652,8 @@ export async function handleWorkspaceRoute(
 					id: existing.id,
 					completedAt: existing.completed_at,
 					moduleId: existing.module_id,
+					source: existing.source,
+					reason: existing.manual_reason,
 				},
 			});
 		}
@@ -668,6 +682,8 @@ export async function handleWorkspaceRoute(
 					id: completion.id,
 					completedAt: completion.completed_at,
 					moduleId: completion.module_id,
+					source: completion.source,
+					reason: completion.manual_reason,
 				},
 			});
 		} catch (error) {

@@ -61,6 +61,44 @@ describe("GET /api/launcher/catalog-config", () => {
 });
 
 describe("POST /api/launcher/lesson-completions", () => {
+	test("downloads only manual completions belonging to the ticket owner", async () => {
+		await withApp(async (app) => {
+			const ticket = await issueLaunchTicket(app);
+			const alice = app.storage.db
+				.query("SELECT id FROM user WHERE email = ?")
+				.get("alice@test.local") as { id: string };
+			await login(app, "bob");
+			const bob = app.storage.db
+				.query("SELECT id FROM user WHERE email = ?")
+				.get("bob@test.local") as { id: string };
+			for (const student of [alice, bob]) {
+				app.storage.createManualLessonCompletion({
+					studentId: student.id as never,
+					moduleId: "robot-starter",
+					lessonTitle: "Robot Starter",
+					reason: student === alice ? "Approved" : "Private",
+				});
+			}
+			const response = await app.fetch(
+				new Request("http://localhost/api/launcher/lesson-completions", {
+					headers: { authorization: `Bearer ${ticket}` },
+				}),
+			);
+			expect(response.status).toBe(200);
+			expect(response.headers.get("cache-control")).toBe("no-store");
+			expect(await response.json()).toMatchObject({
+				userId: alice.id,
+				completions: [{ reason: "Approved", moduleId: "robot-starter" }],
+			});
+			const denied = await app.fetch(
+				new Request("http://localhost/api/launcher/lesson-completions", {
+					headers: { authorization: `Bearer ${"a".repeat(43)}` },
+				}),
+			);
+			expect(denied.status).toBe(401);
+		});
+	});
+
 	test("stores a desktop completion for the ticket owner and deduplicates retry", async () => {
 		await withApp(async (app) => {
 			const ticket = await issueLaunchTicket(app);

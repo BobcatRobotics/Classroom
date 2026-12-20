@@ -70,11 +70,35 @@ export type DesktopLessonCompletionSync = z.infer<
 	typeof desktopLessonCompletionSyncSchema
 >;
 
+export const manualLessonCompletionSchema = z.object({
+	id: z.string().regex(/^completion_[a-f0-9]{32}$/u),
+	moduleId: z.string().min(1),
+	lessonTitle: z.string().min(1),
+	completedAt: z.string().datetime(),
+	reason: z.string().max(1000).nullable(),
+});
+export type ManualLessonCompletion = z.infer<
+	typeof manualLessonCompletionSchema
+>;
+
+export const manualLessonCompletionSyncResponseSchema = z.object({
+	ok: z.literal(true),
+	userId: userIdSchema,
+	completions: z.array(manualLessonCompletionSchema),
+});
+
+export const manualLessonCompletionRequestSchema = z.object({
+	studentId: userIdSchema,
+	moduleId: z.string().min(1),
+	reason: z.string().trim().max(1000).optional(),
+});
+
 export const localUserIdentitySchema = z.object({
 	displayName: displayNameSchema,
 	email: z.string().email(),
 	avatarUrl: z.string().url().nullable(),
 	role: z.enum(["student", "admin"]),
+	userId: userIdSchema.optional(),
 });
 
 export const workspaceRouteSchema = z.object({
@@ -120,6 +144,12 @@ export const sessionResponseSchema = z.object({
 		currentModuleKind: lessonModuleKindSchema.nullable(),
 		projectEmpty: z.boolean(),
 	}),
+	runtime: z
+		.object({
+			kind: z.enum(["browser", "desktop"]),
+			version: z.string().nullable(),
+		})
+		.optional(),
 	sessionPolicy: z
 		.object({
 			idleExpiresAt: z.string().datetime(),
@@ -519,6 +549,8 @@ export const lessonCompletionStatusResponseSchema = z.object({
 			id: z.string().min(1),
 			completedAt: z.string(),
 			moduleId: z.string().min(1),
+			source: z.enum(["browser", "desktop", "manual"]).optional(),
+			reason: z.string().nullable().optional(),
 		})
 		.nullable(),
 	run: z
@@ -538,6 +570,8 @@ export const lessonCompletionResponseSchema = z.object({
 		id: z.string().min(1),
 		completedAt: z.string(),
 		moduleId: z.string().min(1),
+		source: z.enum(["browser", "desktop", "manual"]).optional(),
+		reason: z.string().nullable().optional(),
 	}),
 });
 

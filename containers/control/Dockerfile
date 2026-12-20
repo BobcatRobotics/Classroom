@@ -35,7 +35,7 @@ RUN bun run build:web
 # preset. AdvantageScope's compile tooling wants a modern Node, so install
 # Node 24 (matching CI) ahead of emsdk's bundled runtime on PATH, plus a
 # pinned Bun for the build scripts.
-FROM emscripten/emsdk:4.0.12 AS ascope-build
+FROM emscripten/emsdk:7.0.1 AS ascope-build
 ARG BUN_VERSION
 RUN apt-get update -qq \
     && apt-get install -y --no-install-recommends curl ca-certificates unzip \
@@ -158,6 +158,7 @@ COPY --from=bline-build /repo/dist/bline /bline-dist
 
 # ── Stage 5: runtime (default build target) ────────────────────────────
 FROM oven/bun:${BUN_VERSION}
+ARG CODERUNNER_VERSION=unknown
 
 # Docker CLI only — the daemon is the host's, reached through the bind-mounted
 # /var/run/docker.sock (docker-out-of-docker; workspace containers are
@@ -198,6 +199,7 @@ COPY LICENSE THIRD_PARTY_NOTICES.md /usr/share/coderunner/
 # set, so keep them even though compose usually repeats them.
 ENV FRC_DATA_DIR=/data \
     FRC_DB_PATH=/data/app.db \
+    CODERUNNER_VERSION=${CODERUNNER_VERSION} \
     NODE_ENV=production
 
 EXPOSE 4000

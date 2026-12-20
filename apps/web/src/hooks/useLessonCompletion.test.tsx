@@ -52,7 +52,41 @@ const run = (runId: string, status: SimStatusResponse["run"]["status"]) => ({
 });
 
 describe("useLessonCompletion", () => {
-	afterEach(() => vi.unstubAllGlobals());
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		vi.useRealTimers();
+	});
+
+	test("refreshes the completion when a manual update arrives", async () => {
+		vi.useFakeTimers();
+		let completed = false;
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () =>
+				statusResponse(
+					false,
+					null,
+					completed
+						? {
+								id: "manual",
+								completedAt: new Date(0).toISOString(),
+								moduleId: "robot-starter",
+							}
+						: null,
+				),
+			),
+		);
+		const { result } = renderHook(() =>
+			useLessonCompletion("alice", "robot-starter", true, null, 0),
+		);
+		await act(async () => {});
+		expect(result.current.completed).toBe(false);
+		completed = true;
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(15_000);
+		});
+		expect(result.current.completed).toBe(true);
+	});
 
 	test("ignores a historical run and follows newer passing or failed attempts", async () => {
 		let currentStatus = statusResponse(true, "old-run");

@@ -1,8 +1,10 @@
 import coderunnerHeaderImg from "@/assets/coderunner-header.png";
 import { ProjectMenu } from "@/components/Menu/ProjectMenu";
+import { ReportMenu } from "@/components/Menu/ReportMenu";
 import { ToolsMenu } from "@/components/Menu/ToolsMenu";
 import { UserMenu } from "@/components/Menu/UserMenu";
 import type { WorkspaceTool } from "@/components/SimPaneSwitcher";
+import type { SessionResponse } from "@/lib/contracts";
 
 interface TopbarProps {
 	workspaceSlug: string | null;
@@ -13,6 +15,8 @@ interface TopbarProps {
 	avatarUrl: string | null;
 	isAdmin: boolean;
 	localLogout?: boolean;
+	runtime?: SessionResponse["runtime"];
+	currentModule: string | null;
 	onSwitchProject: () => void;
 	onSelectTool: (tool: WorkspaceTool) => void;
 	onCloseTool: () => void;
@@ -30,6 +34,8 @@ export function Topbar({
 	avatarUrl,
 	isAdmin,
 	localLogout,
+	runtime,
+	currentModule,
 	onSwitchProject,
 	onSelectTool,
 	onCloseTool,
@@ -53,6 +59,7 @@ export function Topbar({
 					onSwitchProject={onSwitchProject}
 					completion={completion}
 				/>
+				<ReportMenu runtime={runtime} currentModule={currentModule} />
 				<UserMenu
 					workspaceSlug={workspaceSlug}
 					displayName={displayName}

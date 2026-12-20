@@ -344,6 +344,30 @@ export async function handleLauncherAuthRoute(
 
 	if (
 		url.pathname === "/api/launcher/lesson-completions" &&
+		request.method === "GET"
+	) {
+		const authorization = request.headers.get("authorization") ?? "";
+		const match = /^Bearer\s+([A-Za-z0-9_-]{43})$/u.exec(authorization);
+		const identity = match
+			? launcherIdentityForTicket(storage, match[1] ?? "")
+			: null;
+		if (!identity) return invalidLaunchGrant();
+		const completions = storage.db
+			.query(
+				`SELECT id, module_id AS moduleId, lesson_title AS lessonTitle,
+				 completed_at AS completedAt, manual_reason AS reason
+				 FROM lesson_completions WHERE student_id = ? AND source = 'manual'
+				 ORDER BY completed_at, id`,
+			)
+			.all(identity.userId);
+		return jsonResponse(
+			{ ok: true, userId: identity.userId, completions },
+			{ headers: { "Cache-Control": "no-store" } },
+		);
+	}
+
+	if (
+		url.pathname === "/api/launcher/lesson-completions" &&
 		request.method === "POST"
 	) {
 		const authorization = request.headers.get("authorization") ?? "";

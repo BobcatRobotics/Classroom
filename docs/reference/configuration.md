@@ -32,6 +32,7 @@ These rarely need changing in a standard deployment. Override them only if you n
 | `FRC_ASCOPE_DIST_DIR` | `dist/advantagescope` | Built AdvantageScope Lite assets. Populated by `bun run build:ascope`. |
 | `FRC_BLINE_DIST_DIR` | `dist/bline` | Built BLine path editor. Populated by `bun run build:bline` (part of `bun run build`), or by `bun run fetch:dist` from the CodeRunner release. A missing build makes `/bline/` serve a 503. |
 | `FRC_PATHPLANNER_DIST_DIR` | `dist/pathplanner` | Prebuilt PathPlanner web assets. Populated by `bun run fetch:pathplanner` (part of `bun run build`) or `bun run fetch:dist`. |
+| `CODERUNNER_VERSION` | unknown | Version shown in problem reports. Release control images embed their release tag; desktop supplies its launcher version. Source deployments can set this explicitly. |
 
 `fetch:dist` gets the web shell and AdvantageScope from the CodeRunner release.
 It gets `pathplanner-dist.tar.gz` separately from `PATHPLANNER_RELEASE_REPO`

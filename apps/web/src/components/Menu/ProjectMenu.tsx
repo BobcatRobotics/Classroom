@@ -13,6 +13,9 @@ interface ProjectMenuProps {
 	completion?: {
 		eligible: boolean;
 		completed: boolean;
+		completedAt?: string | null;
+		manual?: boolean;
+		manualReason?: string | null;
 		loading: boolean;
 		marking: boolean;
 		message: string | null;
@@ -55,12 +58,18 @@ export function ProjectMenu({ onSwitchProject, completion }: ProjectMenuProps) {
 							<CheckCircle2 className="size-4" aria-hidden="true" />
 							<span>
 								{completion.completed
-									? "Lesson marked completed"
+									? `Lesson marked completed${completion.completedAt ? ` — ${new Date(completion.completedAt).toLocaleString()}` : ""}`
 									: completion.marking
 										? "Marking lesson complete..."
 										: "Mark lesson completed"}
 							</span>
 						</DropdownMenuItem>
+						{completion.completed && completion.manual && (
+							<p className="whitespace-pre-wrap break-words px-2 py-1 text-[11px] text-muted-foreground">
+								Manually completed
+								{completion.manualReason ? `: ${completion.manualReason}` : "."}
+							</p>
+						)}
 						{!completion.eligible &&
 							!completion.loading &&
 							completion.message && (

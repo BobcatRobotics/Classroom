@@ -52,6 +52,8 @@ export type ControlConfig = {
 	centralUrl: string | null;
 	centralRuntimeTicket: string | null;
 	localIdentity: LocalUserIdentity | null;
+	runtimeKind: "browser" | "desktop";
+	runtimeVersion: string | null;
 	demo: boolean;
 	adminEmails: string[];
 };
@@ -448,6 +450,13 @@ export function loadControlConfig(
 			input.localIdentity === undefined
 				? parseLocalIdentity(Bun.env.CODERUNNER_LOCAL_IDENTITY)
 				: input.localIdentity,
+		runtimeKind:
+			input.runtimeKind ??
+			(Bun.env.CODERUNNER_DESKTOP === "1" ? "desktop" : "browser"),
+		runtimeVersion:
+			input.runtimeVersion === undefined
+				? Bun.env.CODERUNNER_VERSION?.trim() || null
+				: input.runtimeVersion,
 		adminEmails: parseAdminEmails(
 			input.adminEmails ?? Bun.env.CODERUNNER_ADMIN_EMAIL,
 		),

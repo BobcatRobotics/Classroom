@@ -175,6 +175,7 @@ jobs:
           platforms: linux/amd64
           build-args: |
             PATHPLANNER_DIST_TAG=${{ env.PATHPLANNER_DIST_TAG }}
+            CODERUNNER_VERSION=${{ needs.validate.outputs.tag }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ needs.validate.outputs.tag_sha }}
@@ -271,6 +272,7 @@ jobs:
           platforms: linux/arm64
           build-args: |
             PATHPLANNER_DIST_TAG=${{ env.PATHPLANNER_DIST_TAG }}
+            CODERUNNER_VERSION=${{ needs.validate.outputs.tag }}
           build-contexts: |
             ascope-dist=${{ runner.temp }}/ascope-dist
           labels: |

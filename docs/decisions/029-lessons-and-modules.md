@@ -15,6 +15,12 @@ See `Lessons-Design.md` for the full rationale.
 
 ## Implementation decisions
 
+Manual lesson completions are recorded separately from test-backed completions:
+their build and test results are unknown, and the admin action is audited.
+Desktop runtimes pull manual completions with the authenticated launch grant
+and associate them with the central user, rather than treating a device-local
+workspace identity as a central account. Existing completions are not replaced.
+
 1. **Catalog source path constants.**
    - Host (control plane): the bundled catalog lives at `<repoRoot>/catalog/`
      (`config.catalogDir`, override `LESSONS_CATALOG_DIR`). The manifest service

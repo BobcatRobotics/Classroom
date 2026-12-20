@@ -72,7 +72,7 @@ export function WorkspacePage() {
 	const completion = useLessonCompletion(
 		workspaceSlug,
 		currentModule,
-		currentModuleKind === "robot",
+		currentModule !== null,
 		simulation.status?.run ?? null,
 		reloadNonce,
 	);
@@ -266,16 +266,28 @@ export function WorkspacePage() {
 				avatarUrl={avatarUrl}
 				isAdmin={isAdmin}
 				localLogout={isDemo}
+				runtime={
+					sessionState.status === "ready"
+						? sessionState.session.runtime
+						: undefined
+				}
+				currentModule={currentModule}
 				onSwitchProject={() => setSwitchOpen(true)}
 				onSelectTool={onSelectTool}
 				onCloseTool={onCloseTool}
 				onRosterNameSaved={() => setReloadNonce((n) => n + 1)}
 				showTools={!isConsoleModule}
 				completion={
-					currentModuleKind === "robot"
+					currentModuleKind === "robot" || completion.completed
 						? {
 								eligible: completion.eligible,
 								completed: completion.completed,
+								completedAt: completion.status?.completion?.completedAt ?? null,
+								manualReason:
+									completion.status?.completion?.source === "manual"
+										? (completion.status.completion.reason ?? null)
+										: null,
+								manual: completion.status?.completion?.source === "manual",
 								loading: completion.loading,
 								marking: completion.marking,
 								message:

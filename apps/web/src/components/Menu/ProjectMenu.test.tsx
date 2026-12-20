@@ -1,8 +1,16 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { ProjectMenu } from "./ProjectMenu";
 
 describe("ProjectMenu completion action", () => {
+	test("allows switching projects when completion is unavailable", () => {
+		const onSwitchProject = vi.fn();
+		render(<ProjectMenu onSwitchProject={onSwitchProject} />);
+		fireEvent.click(screen.getByRole("button", { name: /projects/i }));
+		fireEvent.click(screen.getByRole("menuitem", { name: /switch project/i }));
+		expect(onSwitchProject).toHaveBeenCalledOnce();
+	});
+
 	test("is disabled until completion eligibility is confirmed", () => {
 		render(
 			<ProjectMenu
@@ -45,5 +53,34 @@ describe("ProjectMenu completion action", () => {
 			name: "Lesson marked completed",
 		});
 		expect(markItem.getAttribute("aria-disabled")).toBe("true");
+	});
+
+	test("shows the completion date and manual reason", () => {
+		const completedAt = "2026-01-02T03:04:05.000Z";
+		render(
+			<ProjectMenu
+				onSwitchProject={() => {}}
+				completion={{
+					eligible: false,
+					completed: true,
+					completedAt,
+					manual: true,
+					manualReason: "Verified with mentor",
+					loading: false,
+					marking: false,
+					message: null,
+					onMark: () => {},
+				}}
+			/>,
+		);
+		fireEvent.click(screen.getByRole("button", { name: /projects/i }));
+		expect(
+			screen.getByRole("menuitem", {
+				name: `Lesson marked completed — ${new Date(completedAt).toLocaleString()}`,
+			}),
+		).toBeTruthy();
+		expect(
+			screen.getByText("Manually completed: Verified with mentor"),
+		).toBeTruthy();
 	});
 });

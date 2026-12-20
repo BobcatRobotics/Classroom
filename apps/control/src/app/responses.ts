@@ -36,6 +36,7 @@ export function sessionResponse(
 		canEditRosterName: boolean;
 		demo?: boolean;
 		projectEmpty: boolean;
+		runtime: NonNullable<SessionResponse["runtime"]>;
 	},
 ): SessionResponse {
 	return {
@@ -56,6 +57,7 @@ export function sessionResponse(
 			currentModuleKind: auth.workspace.current_module_kind ?? null,
 			projectEmpty: options.projectEmpty,
 		},
+		runtime: options.runtime,
 		...(auth.session
 			? {
 					sessionPolicy: {

@@ -6,6 +6,7 @@ import { dirname, resolve } from "node:path";
 import type {
 	ContainerRole,
 	ContainerState,
+	ManualLessonCompletion,
 	UserId,
 	WorkspaceId,
 	WorkspaceSlug,
@@ -72,14 +73,16 @@ export type LessonCompletionRow = {
 	module_id: string;
 	lesson_title: string;
 	completed_at: string;
-	build_succeeded: 1;
-	test_passed: 1;
-	tests_total: number;
-	tests_passed: number;
-	tests_failed: number;
-	tests_skipped: number;
-	source: "browser" | "desktop";
+	build_succeeded: 1 | null;
+	test_passed: 1 | null;
+	tests_total: number | null;
+	tests_passed: number | null;
+	tests_failed: number | null;
+	tests_skipped: number | null;
+	source: "browser" | "desktop" | "manual";
 	source_event_id: string | null;
+	manual_reason: string | null;
+	central_owner_id: string | null;
 };
 
 export type PendingLessonCompletionSync = {
@@ -914,10 +917,75 @@ export class AppStorage {
 		return (
 			(this.db
 				.query(
-					"SELECT * FROM lesson_completions WHERE student_id = ? AND module_id = ? ORDER BY completed_at ASC LIMIT 1",
+					`SELECT * FROM lesson_completions
+					 WHERE student_id = ? AND module_id = ?
+					   AND (central_owner_id IS NULL OR central_owner_id = ?)
+					 ORDER BY (source = 'manual') DESC, completed_at ASC LIMIT 1`,
 				)
-				.get(studentId, moduleId) as LessonCompletionRow | null) ?? null
+				.get(
+					studentId,
+					moduleId,
+					this.config.localIdentity?.userId ?? null,
+				) as LessonCompletionRow | null) ?? null
 		);
+	}
+
+	createManualLessonCompletion(input: {
+		studentId: UserId;
+		moduleId: string;
+		lessonTitle: string;
+		reason: string | null;
+	}): LessonCompletionRow | null {
+		return this.db.transaction(() => {
+			if (this.getLessonCompletion(input.studentId, input.moduleId))
+				return null;
+			return this.db
+				.query(
+					`INSERT INTO lesson_completions
+					 (id, student_id, module_id, lesson_title, completed_at, source, manual_reason)
+					 VALUES (?, ?, ?, ?, ?, 'manual', ?) RETURNING *`,
+				)
+				.get(
+					randomId("completion"),
+					input.studentId,
+					input.moduleId,
+					input.lessonTitle,
+					nowIso(),
+					input.reason,
+				) as LessonCompletionRow;
+		})();
+	}
+
+	importManualLessonCompletions(
+		studentId: UserId,
+		centralUserId: string,
+		completions: ManualLessonCompletion[],
+	): void {
+		this.db.transaction(() => {
+			for (const completion of completions) {
+				this.db
+					.query(
+						`INSERT INTO lesson_completions
+						 (id, student_id, module_id, lesson_title, completed_at, source,
+						  source_event_id, manual_reason, central_owner_id)
+						 VALUES (?, ?, ?, ?, ?, 'manual', ?, ?, ?)
+						 ON CONFLICT (central_owner_id, source_event_id)
+						   WHERE source = 'manual' AND central_owner_id IS NOT NULL
+						 DO UPDATE SET lesson_title = excluded.lesson_title,
+						   completed_at = excluded.completed_at, manual_reason = excluded.manual_reason`,
+					)
+					.run(
+						randomId("completion"),
+						studentId,
+						completion.moduleId,
+						completion.lessonTitle,
+						completion.completedAt,
+						completion.id,
+						completion.reason,
+						centralUserId,
+					);
+			}
+		})();
 	}
 
 	createLessonCompletion(input: {

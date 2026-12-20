@@ -15,17 +15,18 @@ type ReportOptions = { users: ReportUser[]; lessons: ReportLesson[] };
 type CompletionRow = {
 	completion_id: string;
 	run_job_id: string | null;
-	source: "browser" | "desktop";
+	source: "browser" | "desktop" | "manual";
 	user_name: string;
 	user_slug: string | null;
 	lesson_title: string;
 	completed_at: string;
-	build_succeeded: number;
-	test_passed: number;
-	tests_total: number;
-	tests_passed: number;
-	tests_failed: number;
-	tests_skipped: number;
+	build_succeeded: number | null;
+	test_passed: number | null;
+	tests_total: number | null;
+	tests_passed: number | null;
+	tests_failed: number | null;
+	tests_skipped: number | null;
+	manual_reason: string | null;
 	log_url: string | null;
 };
 type ReportResponse = {
@@ -94,6 +95,84 @@ export function LessonCompletionReport() {
 	const [report, setReport] = useState<ReportResponse | null>(null);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const [manualOptions, setManualOptions] = useState<ReportOptions | null>(
+		null,
+	);
+	const [manualStudent, setManualStudent] = useState("");
+	const [manualModule, setManualModule] = useState("");
+	const [manualReason, setManualReason] = useState("");
+	const [manualMessage, setManualMessage] = useState<string | null>(null);
+	const [manualError, setManualError] = useState<string | null>(null);
+	const [manualSaving, setManualSaving] = useState(false);
+
+	useEffect(() => {
+		let active = true;
+		fetch("/admin/lesson-completions/manual-options", {
+			credentials: "same-origin",
+		})
+			.then(async (response) => {
+				if (!response.ok)
+					throw new Error(
+						`Unable to load students and lessons (${response.status}).`,
+					);
+				return (await response.json()) as ReportOptions;
+			})
+			.then((data) => {
+				if (active) setManualOptions(data);
+			})
+			.catch((cause: unknown) => {
+				if (active)
+					setManualError(
+						cause instanceof Error
+							? cause.message
+							: "Unable to load students and lessons.",
+					);
+			});
+		return () => {
+			active = false;
+		};
+	}, []);
+
+	async function markManually(event: React.FormEvent<HTMLFormElement>) {
+		event.preventDefault();
+		setManualSaving(true);
+		setManualError(null);
+		setManualMessage(null);
+		try {
+			const response = await fetch("/admin/lesson-completions/manual", {
+				method: "POST",
+				credentials: "same-origin",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					studentId: manualStudent,
+					moduleId: manualModule,
+					reason: manualReason,
+				}),
+			});
+			const body = (await response.json()) as {
+				error?: string;
+				completedAt?: string;
+			};
+			if (!response.ok)
+				throw new Error(body.error ?? "Unable to mark the lesson complete.");
+			if (!body.completedAt)
+				throw new Error("The completion response is missing its date.");
+			setManualMessage(
+				`Lesson marked complete on ${new Date(body.completedAt).toLocaleString()}.`,
+			);
+			setManualReason("");
+			setOptions(null);
+			if (query) setQuery({ ...query, page: 1 });
+		} catch (cause) {
+			setManualError(
+				cause instanceof Error
+					? cause.message
+					: "Unable to mark the lesson complete.",
+			);
+		} finally {
+			setManualSaving(false);
+		}
+	}
 
 	function loadOptions() {
 		if (options || optionsLoading) return;
@@ -186,6 +265,75 @@ export function LessonCompletionReport() {
 			<div>
 				<h2 className="text-xl font-semibold">Lesson Completion Report</h2>
 			</div>
+
+			<form
+				className="space-y-3 border-b border-zinc-800 pb-5"
+				onSubmit={markManually}
+			>
+				<h3 className="font-medium">Mark a lesson complete manually</h3>
+				<div className="grid gap-3 sm:grid-cols-2">
+					<label className="grid gap-1.5 text-sm">
+						Student
+						<select
+							required
+							className="h-9 rounded border border-zinc-700 bg-zinc-900 px-2"
+							value={manualStudent}
+							onChange={(event) => setManualStudent(event.target.value)}
+						>
+							<option value="">Select a student</option>
+							{manualOptions?.users.map((user) => (
+								<option key={user.id} value={user.id}>
+									{user.name}
+									{user.slug ? ` (${user.slug})` : ""}
+								</option>
+							))}
+						</select>
+					</label>
+					<label className="grid gap-1.5 text-sm">
+						Lesson
+						<select
+							required
+							className="h-9 rounded border border-zinc-700 bg-zinc-900 px-2"
+							value={manualModule}
+							onChange={(event) => setManualModule(event.target.value)}
+						>
+							<option value="">Select a lesson</option>
+							{manualOptions?.lessons.map((lesson) => (
+								<option key={lesson.module_id} value={lesson.module_id}>
+									{lesson.lesson_title}
+								</option>
+							))}
+						</select>
+					</label>
+				</div>
+				<label className="grid gap-1.5 text-sm">
+					Reason (visible to the student, optional)
+					<textarea
+						className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1"
+						maxLength={1000}
+						value={manualReason}
+						onChange={(event) => setManualReason(event.target.value)}
+					/>
+				</label>
+				<Button
+					type="submit"
+					disabled={
+						!manualOptions || manualSaving || !manualStudent || !manualModule
+					}
+				>
+					{manualSaving ? "Marking..." : "Mark complete"}
+				</Button>
+				{manualMessage && (
+					<p role="status" className="text-sm">
+						{manualMessage}
+					</p>
+				)}
+				{manualError && (
+					<p role="alert" className="text-sm text-destructive">
+						{manualError}
+					</p>
+				)}
+			</form>
 
 			<section
 				className="space-y-4 border-b border-zinc-800 pb-5"
@@ -398,6 +546,9 @@ export function LessonCompletionReport() {
 										direction={query.direction}
 										onSort={sortBy}
 									/>
+									<th className="whitespace-nowrap px-3 py-2 font-medium">
+										Manual reason
+									</th>
 									<SortHeader
 										label="Log Path"
 										sort="log_path"
@@ -427,14 +578,19 @@ export function LessonCompletionReport() {
 										<td className="px-3 py-2">
 											<Status value={row.test_passed} />
 										</td>
-										<td className="px-3 py-2">{row.tests_total}</td>
-										<td className="px-3 py-2">{row.tests_passed}</td>
-										<td className="px-3 py-2">{row.tests_failed}</td>
-										<td className="px-3 py-2">{row.tests_skipped}</td>
+										<td className="px-3 py-2">{row.tests_total ?? "—"}</td>
+										<td className="px-3 py-2">{row.tests_passed ?? "—"}</td>
+										<td className="px-3 py-2">{row.tests_failed ?? "—"}</td>
+										<td className="px-3 py-2">{row.tests_skipped ?? "—"}</td>
 										<td className="px-3 py-2">
-											{row.source === "desktop"
-												? "Desktop-reported"
-												: "Browser"}
+											{row.source === "manual"
+												? "Manual"
+												: row.source === "desktop"
+													? "Desktop-reported"
+													: "Browser"}
+										</td>
+										<td className="whitespace-pre-wrap px-3 py-2">
+											{row.manual_reason ?? "—"}
 										</td>
 										<td className="px-3 py-2">
 											{row.log_url ? (
@@ -456,7 +612,7 @@ export function LessonCompletionReport() {
 									<tr>
 										<td
 											className="px-3 py-8 text-center text-muted-foreground"
-											colSpan={12}
+											colSpan={13}
 										>
 											No lesson completions found.
 										</td>
@@ -531,7 +687,8 @@ function SortHeader({
 	);
 }
 
-function Status({ value }: { value: number }) {
+function Status({ value }: { value: number | null }) {
+	if (value === null) return <>—</>;
 	return value === 1 ? (
 		<Check aria-label="Succeeded" className="size-4 text-green-500" />
 	) : (

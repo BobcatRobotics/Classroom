@@ -194,7 +194,7 @@ export async function createApp(
 	const dockerStatsPoller = new DockerStatsPoller({ containers });
 	dockerStatsPoller.start();
 
-	const adminCtx = { storage, runs, runtimeProvider };
+	const adminCtx = { storage, runs, runtimeProvider, catalogSource };
 	const workspaceCtx = {
 		storage,
 		runs,
