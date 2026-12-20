@@ -97,6 +97,7 @@ export type LocalUserIdentity = z.infer<typeof localUserIdentitySchema>;
 
 export const heartbeatRequestSchema = z.object({
 	closing: z.boolean().optional(),
+	active: z.boolean().optional(),
 });
 
 export const lessonModuleKindSchema = z.enum(["plain-java", "robot"]);
@@ -119,6 +120,12 @@ export const sessionResponseSchema = z.object({
 		currentModuleKind: lessonModuleKindSchema.nullable(),
 		projectEmpty: z.boolean(),
 	}),
+	sessionPolicy: z
+		.object({
+			idleExpiresAt: z.string().datetime(),
+			absoluteExpiresAt: z.string().datetime(),
+		})
+		.optional(),
 	demo: z.boolean().optional(),
 });
 
@@ -543,14 +550,36 @@ export type LessonCompletionResponse = z.infer<
 
 // --- Deploy files (PathPlanner) schemas ---
 
-/** Only files under this project-relative root may be written or deleted. */
+/** PathPlanner's deploy directory. */
 export const DEPLOY_FILES_WRITE_ROOT = "src/main/deploy/pathplanner";
 
-/** Roots included in the snapshot; choreo is read-only in the GUI. */
+/** BLine's autos directory (`config.json`, `project.json`, `paths/*.json`). */
+export const DEPLOY_FILES_BLINE_ROOT = "src/main/deploy/autos";
+
+/** Only files under these project-relative roots may be written or deleted. */
+export const DEPLOY_FILES_WRITE_ROOTS = [
+	DEPLOY_FILES_WRITE_ROOT,
+	DEPLOY_FILES_BLINE_ROOT,
+] as const;
+
+/**
+ * Roots included in the default snapshot (PathPlanner's); choreo is read-only
+ * in the GUI. The BLine root is deliberately not here: the PathPlanner client
+ * hydrates from this response, so it only sees what it owns.
+ */
 export const DEPLOY_FILES_READ_ROOTS = [
 	DEPLOY_FILES_WRITE_ROOT,
 	"src/main/deploy/choreo",
 ] as const;
+
+/** Roots a client may request on their own with `snapshot?root=<root>`. */
+export const DEPLOY_FILES_SNAPSHOT_ROOTS = [
+	...DEPLOY_FILES_READ_ROOTS,
+	DEPLOY_FILES_BLINE_ROOT,
+] as const;
+
+export type DeployFilesSnapshotRoot =
+	(typeof DEPLOY_FILES_SNAPSHOT_ROOTS)[number];
 
 // Deny-list rather than allow-list: PathPlanner lets students name paths and
 // autos freely (apostrophes, "#", "+", non-ASCII letters, ...), so the
@@ -604,6 +633,8 @@ export const deployFileSchema = z.object({
 export const deployFilesSnapshotResponseSchema = z.object({
 	ok: z.literal(true),
 	files: z.array(deployFileSchema),
+	/** Set when an aggregate cap cut the listing short; the file list is partial. */
+	truncated: z.boolean().optional(),
 });
 
 export const deployFilesWriteResponseSchema = z.object({

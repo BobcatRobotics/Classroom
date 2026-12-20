@@ -68,6 +68,17 @@ describe("templateRoute", () => {
 		expect([...unique][0]).toBe("/u/:slug/api/sim/status");
 	});
 
+	test("templates BLine routes with bounded cardinality", () => {
+		expect(templateRoute("/bline")).toBe("/bline");
+		expect(templateRoute("/bline/")).toBe("/bline/*");
+		expect(templateRoute("/bline/assets/index-abc123.js")).toBe("/bline/*");
+		expect(
+			templateRoute(
+				"/u/alice/api/deploy-files/src/main/deploy/autos/config.json",
+			),
+		).toBe("/u/:slug/api/deploy-files/*");
+	});
+
 	test("templates PathPlanner routes with bounded cardinality", () => {
 		expect(templateRoute("/pathplanner")).toBe("/pathplanner");
 		expect(templateRoute("/pathplanner/")).toBe("/pathplanner/*");

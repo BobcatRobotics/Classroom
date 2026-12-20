@@ -1,0 +1,568 @@
+diff --git a/src/storage/coderunner.ts b/src/storage/coderunner.ts
+new file mode 100644
+index 0000000..1232220
+--- /dev/null
++++ b/src/storage/coderunner.ts
+@@ -0,0 +1,367 @@
++import { createProject } from "../core/model/project";
++import { createWorkspaceId } from "../core/model/projectIdentity";
++import { serializeProjectFiles } from "../core/io/projectFiles";
++import { createDesktopProjectIoCapabilities } from "../platform/projectIo/service";
++import type { ProjectIoCapabilities } from "../platform/projectIo/types";
++import { TauriStorage, type TauriInvoke } from "./tauri";
++
++/**
++ * CodeRunner shell: the editor lives in an iframe next to the student's robot
++ * project and edits its BLine autos folder through CodeRunner's deploy-files
++ * API. The folder is the source of truth, exactly as on the desktop, so this
++ * reuses `TauriStorage` unchanged and answers its storage commands over HTTP
++ * instead of through the Tauri bridge.
++ */
++export const CODERUNNER_AUTOS_ROOT = "src/main/deploy/autos";
++
++const WORKSPACE_LOCATOR = CODERUNNER_AUTOS_ROOT;
++const WORKSPACE_DISPLAY_NAME = "Robot autos";
++/** Files BLine-Lib never reads. They are reported so edits do not drop them. */
++const LEGACY_FILE_PATHS = ["pathgroups.json"];
++/** Browsers cap keepalive request bodies at 64 KiB. */
++const KEEPALIVE_LIMIT_BYTES = 60 * 1024;
++
++interface ProjectTextFile {
++  relativePath: string;
++  contents: string;
++}
++
++interface FileSet {
++  files: ProjectTextFile[];
++  legacyFiles: ProjectTextFile[];
++  version: string;
++}
++
++export interface CodeRunnerInvokeOptions {
++  workspaceSlug: string;
++  fetch?: typeof fetch;
++  now?: () => Date;
++}
++
++export function createCodeRunnerProjectIoCapabilities(): ProjectIoCapabilities {
++  return {
++    ...createDesktopProjectIoCapabilities(),
++    shellLabel: "CodeRunner",
++    autosaveTargetLabel: "Robot project (src/main/deploy/autos)",
++    primaryToolbarActions: ["new-path", "save"],
++  };
++}
++
++export class CodeRunnerStorage extends TauriStorage {
++  constructor(options: CodeRunnerInvokeOptions) {
++    super({
++      invoke: createCodeRunnerInvoke(options),
++      ...(options.now === undefined ? {} : { now: options.now }),
++    });
++  }
++}
++
++/** Cheap, stable 53-bit content hash; versions only need to be self-consistent. */
++function hashFileSet(
++  files: readonly ProjectTextFile[],
++  legacyFiles: readonly ProjectTextFile[],
++): string {
++  let h1 = 0xdeadbeef;
++  let h2 = 0x41c6ce57;
++  const mix = (text: string, terminator: number) => {
++    for (let index = 0; index <= text.length; index += 1) {
++      const code = index < text.length ? text.charCodeAt(index) : terminator;
++      h1 = Math.imul(h1 ^ code, 2654435761);
++      h2 = Math.imul(h2 ^ code, 1597334677);
++    }
++  };
++  for (const file of [...files, ...legacyFiles]) {
++    mix(file.relativePath, 0);
++    mix(file.contents, 0xff);
++  }
++  h1 =
++    Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^
++    Math.imul(h2 ^ (h2 >>> 13), 3266489909);
++  h2 =
++    Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^
++    Math.imul(h1 ^ (h1 >>> 13), 3266489909);
++  const value = 4294967296 * (2097151 & h2) + (h1 >>> 0);
++  return value.toString(16).padStart(14, "0");
++}
++
++function isManagedPath(relativePath: string): boolean {
++  if (relativePath === "config.json" || relativePath === "project.json") {
++    return true;
++  }
++  const match = /^paths\/([^/]+\.json)$/.exec(relativePath);
++  return match !== null && !match[1]!.startsWith(".");
++}
++
++function compareByPath(left: ProjectTextFile, right: ProjectTextFile): number {
++  return left.relativePath < right.relativePath
++    ? -1
++    : left.relativePath > right.relativePath
++      ? 1
++      : 0;
++}
++
++export function createCodeRunnerInvoke(
++  options: CodeRunnerInvokeOptions,
++): TauriInvoke {
++  const doFetch = options.fetch ?? ((...args) => globalThis.fetch(...args));
++  const now = options.now ?? (() => new Date());
++  const apiBase = `/u/${encodeURIComponent(options.workspaceSlug)}/api/deploy-files`;
++  const lastUpdated = { version: "", updatedAt: "0" };
++
++  const filePath = (relativePath: string) =>
++    `${CODERUNNER_AUTOS_ROOT}/${relativePath}`
++      .split("/")
++      .map(encodeURIComponent)
++      .join("/");
++
++  async function request(
++    url: string,
++    init: RequestInit,
++    action: string,
++  ): Promise<Response> {
++    const response = await doFetch(url, init);
++    if (!response.ok) {
++      throw new Error(`Could not ${action} (HTTP ${response.status})`);
++    }
++    return response;
++  }
++
++  async function readFileSet(): Promise<FileSet> {
++    const response = await request(
++      `${apiBase}/snapshot?root=${encodeURIComponent(CODERUNNER_AUTOS_ROOT)}`,
++      { headers: { accept: "application/json" } },
++      "read the autos folder",
++    );
++    const body = (await response.json()) as {
++      files?: Array<{ path: string; content: string }>;
++      truncated?: boolean;
++    };
++    if (body.truncated) {
++      throw new Error(
++        "The autos folder has too many files to open safely. Remove unneeded files from src/main/deploy/autos.",
++      );
++    }
++    const prefix = `${CODERUNNER_AUTOS_ROOT}/`;
++    const all = (body.files ?? [])
++      .filter((file) => file.path.startsWith(prefix))
++      .map((file) => ({
++        relativePath: file.path.slice(prefix.length),
++        contents: file.content,
++      }));
++    const files = all.filter((f) => isManagedPath(f.relativePath));
++    const legacyFiles = LEGACY_FILE_PATHS.flatMap((path) =>
++      all.filter((f) => f.relativePath === path),
++    );
++    files.sort(compareByPath);
++    return { files, legacyFiles, version: hashFileSet(files, legacyFiles) };
++  }
++
++  async function putFile(file: ProjectTextFile): Promise<void> {
++    const keepalive =
++      new TextEncoder().encode(file.contents).length <= KEEPALIVE_LIMIT_BYTES;
++    await request(
++      `${apiBase}/${filePath(file.relativePath)}`,
++      {
++        method: "PUT",
++        headers: { "content-type": "text/plain" },
++        body: file.contents,
++        keepalive,
++      },
++      `save ${file.relativePath}`,
++    );
++  }
++
++  async function deleteFile(relativePath: string): Promise<void> {
++    const response = await doFetch(`${apiBase}/${filePath(relativePath)}`, {
++      method: "DELETE",
++    });
++    // Already gone is the outcome we wanted.
++    if (!response.ok && response.status !== 404) {
++      throw new Error(
++        `Could not delete ${relativePath} (HTTP ${response.status})`,
++      );
++    }
++  }
++
++  /** Reads the folder, seeding a default project the first time it is empty. */
++  async function readOrSeedFileSet(): Promise<FileSet> {
++    const current = await readFileSet();
++    if (current.files.length > 0) {
++      return current;
++    }
++    const seeded = serializeProjectFiles(
++      createProject({
++        project_id: createWorkspaceId(),
++        display_name: WORKSPACE_DISPLAY_NAME,
++      }),
++    );
++    for (const file of seeded) {
++      await putFile({ relativePath: file.relativePath, contents: file.text });
++    }
++    return readFileSet();
++  }
++
++  function stamp(version: string): string {
++    if (version !== lastUpdated.version) {
++      lastUpdated.version = version;
++      lastUpdated.updatedAt = String(now().getTime());
++    }
++    return lastUpdated.updatedAt;
++  }
++
++  function summary(set: FileSet) {
++    return {
++      id: WORKSPACE_LOCATOR,
++      displayName: WORKSPACE_DISPLAY_NAME,
++      directoryPath: WORKSPACE_LOCATOR,
++      version: set.version,
++      updatedAt: stamp(set.version),
++    };
++  }
++
++  function writePayload(set: FileSet) {
++    return {
++      directoryLocator: WORKSPACE_LOCATOR,
++      version: set.version,
++      updatedAt: stamp(set.version),
++    };
++  }
++
++  function requireLocator(args: Record<string, unknown> | undefined): void {
++    const locator = args?.directoryLocator;
++    if (
++      locator !== undefined &&
++      locator !== null &&
++      locator !== WORKSPACE_LOCATOR
++    ) {
++      throw new Error(`Unknown project folder: ${String(locator)}`);
++    }
++  }
++
++  async function writeFileSet(
++    args: Record<string, unknown> | undefined,
++  ): Promise<ReturnType<typeof writePayload>> {
++    requireLocator(args);
++    const incoming = ((args?.files as ProjectTextFile[] | undefined) ?? []).map(
++      (file) => ({
++        relativePath: file.relativePath,
++        contents: file.contents,
++      }),
++    );
++    const unsupported = incoming.find(
++      (file) => !isManagedPath(file.relativePath),
++    );
++    if (unsupported) {
++      throw new Error(
++        `Unsupported canonical project file path: ${unsupported.relativePath}`,
++      );
++    }
++    for (const required of ["config.json", "project.json"]) {
++      if (!incoming.some((file) => file.relativePath === required)) {
++        throw new Error(
++          "A complete project file set must include config.json and project.json",
++        );
++      }
++    }
++
++    const current = await readFileSet();
++    const expected = args?.expected;
++    if (typeof expected === "string" && expected !== current.version) {
++      throw new Error("storage-conflict: project file-set version mismatch");
++    }
++
++    const currentByPath = new Map(
++      current.files.map((file) => [file.relativePath, file.contents]),
++    );
++    for (const file of incoming) {
++      if (currentByPath.get(file.relativePath) !== file.contents) {
++        await putFile(file);
++      }
++    }
++    // Deleting last keeps the folder usable if a save is interrupted midway.
++    const incomingPaths = new Set(incoming.map((file) => file.relativePath));
++    for (const file of current.files) {
++      if (!incomingPaths.has(file.relativePath)) {
++        await deleteFile(file.relativePath);
++      }
++    }
++
++    const saved = [...incoming].sort(compareByPath);
++    return writePayload({
++      files: saved,
++      legacyFiles: current.legacyFiles,
++      version: hashFileSet(saved, current.legacyFiles),
++    });
++  }
++
++  return async function invoke<T>(
++    command: string,
++    args?: Record<string, unknown>,
++  ): Promise<T> {
++    const result = await dispatch(command, args);
++    return result as T;
++  };
++
++  async function dispatch(
++    command: string,
++    args: Record<string, unknown> | undefined,
++  ): Promise<unknown> {
++    switch (command) {
++      case "storage_get_current_workspace":
++      case "storage_open_workspace_dialog":
++        return summary(await readOrSeedFileSet());
++      case "storage_list_recent_workspaces":
++        return [summary(await readOrSeedFileSet())];
++      case "storage_switch_workspace":
++        return args?.id === WORKSPACE_LOCATOR
++          ? summary(await readOrSeedFileSet())
++          : null;
++      case "storage_create_workspace_dialog":
++        // Creating would replace the robot's real autos, so refuse like the
++        // desktop does for a non-empty folder.
++        throw new Error(
++          "CodeRunner edits the autos folder of your robot project. Use New Path to add a path.",
++        );
++      case "storage_read_project_files": {
++        requireLocator(args);
++        const set = await readOrSeedFileSet();
++        return {
++          ...writePayload(set),
++          files: set.files,
++          legacyFiles: set.legacyFiles,
++        };
++      }
++      case "storage_write_project_files":
++      case "storage_prepare_legacy_project_files":
++        return writeFileSet(args);
++      case "storage_recreate_project_folder":
++        return writeFileSet({ ...args, expected: null });
++      case "storage_delete_legacy_project_files": {
++        requireLocator(args);
++        const current = await readFileSet();
++        const expectedLegacy = (args?.expectedLegacyFiles ??
++          []) as ProjectTextFile[];
++        const sameLegacy =
++          JSON.stringify([...current.legacyFiles].sort(compareByPath)) ===
++          JSON.stringify([...expectedLegacy].sort(compareByPath));
++        if (args?.expected !== current.version || !sameLegacy) {
++          throw new Error("storage-conflict: legacy project files changed");
++        }
++        for (const file of current.legacyFiles) {
++          await deleteFile(file.relativePath);
++        }
++        return writePayload({
++          files: current.files,
++          legacyFiles: [],
++          version: hashFileSet(current.files, []),
++        });
++      }
++      case "storage_read_field_asset":
++        return null;
++      case "storage_delete_field_asset":
++        return undefined;
++      default:
++        throw new Error(`Unsupported CodeRunner storage command: ${command}`);
++    }
++  }
++}
+diff --git a/tests/unit/storage/coderunner.test.ts b/tests/unit/storage/coderunner.test.ts
+new file mode 100644
+index 0000000..d69ab29
+--- /dev/null
++++ b/tests/unit/storage/coderunner.test.ts
+@@ -0,0 +1,189 @@
++import { describe, expect, it } from "vitest";
++import {
++  coderunnerCapabilities,
++  detectEnvironmentCapabilities,
++} from "../../../src/env/capabilities";
++import {
++  addPathToProject,
++  deletePathsFromProject,
++} from "../../../src/core/model/projectOperations";
++import { StorageConflictError } from "../../../src/storage";
++import {
++  CODERUNNER_AUTOS_ROOT,
++  CodeRunnerStorage,
++} from "../../../src/storage/coderunner";
++
++const AUTOS = CODERUNNER_AUTOS_ROOT;
++
++/** An in-memory stand-in for CodeRunner's deploy-files API. */
++function createFakeDeployApi(initial: Record<string, string> = {}) {
++  const files = new Map(
++    Object.entries(initial).map(([path, content]) => [
++      `${AUTOS}/${path}`,
++      content,
++    ]),
++  );
++  const calls: Array<{ method: string; path: string }> = [];
++  const fakeFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
++    const url = new URL(String(input), "http://localhost");
++    const method = init?.method ?? "GET";
++    const prefix = "/u/alice/api/deploy-files/";
++    expect(url.pathname.startsWith(prefix)).toBe(true);
++    const rest = decodeURIComponent(url.pathname.slice(prefix.length));
++    if (rest === "snapshot") {
++      expect(url.searchParams.get("root")).toBe(AUTOS);
++      return Response.json({
++        ok: true,
++        files: [...files].map(([path, content]) => ({ path, content })),
++      });
++    }
++    calls.push({ method, path: rest });
++    if (method === "PUT") {
++      files.set(rest, String(init?.body));
++      return Response.json({ ok: true });
++    }
++    if (method === "DELETE") {
++      return files.delete(rest)
++        ? Response.json({ ok: true })
++        : Response.json({ error: "File not found." }, { status: 404 });
++    }
++    return new Response(null, { status: 405 });
++  }) as typeof fetch;
++  return { files, calls, fetch: fakeFetch };
++}
++
++function createStorage(api: ReturnType<typeof createFakeDeployApi>) {
++  return new CodeRunnerStorage({ workspaceSlug: "alice", fetch: api.fetch });
++}
++
++describe("CodeRunner shell detection", () => {
++  it("selects the coderunner shell from ?ws=<slug>", () => {
++    expect(detectEnvironmentCapabilities("?ws=alice")).toEqual(
++      coderunnerCapabilities("alice"),
++    );
++    expect(detectEnvironmentCapabilities("")).toEqual({
++      shell: "browser-web",
++    });
++    expect(detectEnvironmentCapabilities("?ws=")).toEqual({
++      shell: "browser-web",
++    });
++  });
++});
++
++describe("CodeRunnerStorage", () => {
++  it("seeds config.json and project.json into an empty autos folder", async () => {
++    const api = createFakeDeployApi();
++    const storage = createStorage(api);
++
++    const summary = await storage.getCurrentWorkspace();
++    expect(summary?.id).toBe(AUTOS);
++
++    expect([...api.files.keys()].sort()).toEqual([
++      `${AUTOS}/config.json`,
++      `${AUTOS}/project.json`,
++    ]);
++    const { project } = await storage.readProjectSnapshot(AUTOS);
++    expect(project.paths).toEqual([]);
++  });
++
++  it("mirrors a save as per-file PUTs, writing only what changed", async () => {
++    const api = createFakeDeployApi();
++    const storage = createStorage(api);
++    const { project, summary } = await storage.readProjectSnapshot(AUTOS);
++    api.calls.length = 0;
++
++    const { project: edited } = addPathToProject(project, {
++      display_name: "score",
++    });
++    const result = await storage.writeProject(edited, summary.version, AUTOS);
++
++    expect(
++      api.calls.map((call) => `${call.method} ${call.path}`).sort(),
++    ).toEqual([
++      `PUT ${AUTOS}/paths/score.json`,
++      // project.json lists the new path.
++      `PUT ${AUTOS}/project.json`,
++    ]);
++    expect(api.files.get(`${AUTOS}/paths/score.json`)).toContain(
++      "path_elements",
++    );
++    expect(result.version).not.toBe(summary.version);
++
++    const reread = await storage.readProjectSnapshot(AUTOS);
++    expect(reread.summary.version).toBe(result.version);
++    expect(reread.project.paths.map((path) => path.file_name)).toEqual([
++      "score.json",
++    ]);
++  });
++
++  it("deletes the file of a removed path and leaves unmanaged files alone", async () => {
++    const api = createFakeDeployApi();
++    const storage = createStorage(api);
++    let { project, summary } = await storage.readProjectSnapshot(AUTOS);
++    const first = addPathToProject(project, { display_name: "pickup" });
++    const added = addPathToProject(first.project, { display_name: "score" });
++    let saved = await storage.writeProject(
++      added.project,
++      summary.version,
++      AUTOS,
++    );
++    api.files.set(`${AUTOS}/notes.txt`, "keep me");
++    api.files.set(`${AUTOS}/paths/readme.md`, "keep me too");
++    api.calls.length = 0;
++
++    ({ project, summary } = await storage.readProjectSnapshot(AUTOS));
++    expect(summary.version).toBe(saved.version);
++    const removed = deletePathsFromProject(project, [added.createdPathId]);
++    saved = await storage.writeProject(removed, summary.version, AUTOS);
++
++    expect(api.calls).toContainEqual({
++      method: "DELETE",
++      path: `${AUTOS}/paths/score.json`,
++    });
++    expect(api.files.has(`${AUTOS}/paths/score.json`)).toBe(false);
++    expect(api.files.get(`${AUTOS}/notes.txt`)).toBe("keep me");
++    expect(api.files.get(`${AUTOS}/paths/readme.md`)).toBe("keep me too");
++  });
++
++  it("refuses to overwrite an external edit made after the last read", async () => {
++    const api = createFakeDeployApi();
++    const storage = createStorage(api);
++    const { project, summary } = await storage.readProjectSnapshot(AUTOS);
++
++    // A student edits config.json in VS Code while the editor is open.
++    api.files.set(`${AUTOS}/config.json`, '{"kinematic_constraints":{}}');
++
++    const { project: edited } = addPathToProject(project, {
++      display_name: "score",
++    });
++    await expect(
++      storage.writeProject(edited, summary.version, AUTOS),
++    ).rejects.toBeInstanceOf(StorageConflictError);
++    expect(api.files.get(`${AUTOS}/config.json`)).toBe(
++      '{"kinematic_constraints":{}}',
++    );
++    expect(api.files.has(`${AUTOS}/paths/score.json`)).toBe(false);
++  });
++
++  it("refuses to create a new project folder over the robot's autos", async () => {
++    const api = createFakeDeployApi();
++    await expect(createStorage(api).createWorkspace()).rejects.toThrow(
++      /New Path/,
++    );
++  });
++
++  it("fails loudly instead of opening a truncated snapshot", async () => {
++    const storage = new CodeRunnerStorage({
++      workspaceSlug: "alice",
++      fetch: (async () =>
++        Response.json({
++          ok: true,
++          files: [],
++          truncated: true,
++        })) as typeof fetch,
++    });
++    await expect(storage.getCurrentWorkspace()).rejects.toThrow(
++      /too many files/,
++    );
++  });
++});

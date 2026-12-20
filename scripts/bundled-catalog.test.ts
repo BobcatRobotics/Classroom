@@ -22,15 +22,19 @@ async function gradleRioVersion(subdir: string): Promise<string> {
 describe("WPILib 2027.1 bundled modules", () => {
 	test("robot modules share one GradleRIO version on the 2027.1 beta", async () => {
 		const versions = await Promise.all(
-			["robot-starter", "opmode-starter"].map((id) =>
+			["robot-starter", "opmode-starter", "bline-starter"].map((id) =>
 				gradleRioVersion(`modules/${id}`),
 			),
 		);
-		expect(versions).toEqual(["2027.1-1.0-beta", "2027.1-1.0-beta"]);
+		expect(versions).toEqual([
+			"2027.1-1.0-beta",
+			"2027.1-1.0-beta",
+			"2027.1-1.0-beta",
+		]);
 	});
 
 	test("robot modules use the 2027 wpilib home, not an alpha year", async () => {
-		for (const id of ["robot-starter", "opmode-starter"]) {
+		for (const id of ["robot-starter", "opmode-starter", "bline-starter"]) {
 			const settings = await readFile(
 				resolve(catalogDir, "modules", id, "settings.gradle"),
 				"utf8",
@@ -73,5 +77,27 @@ describe("WPILib 2027.1 bundled modules", () => {
 			"cp -a /opt/frc-catalog/modules/opmode-starter /workspace/template",
 		);
 		expect(contents).toContain("ARG WPILIB_EXT_VERSION=2027.1.1-beta-1");
+	});
+
+	test("BLine starter vendordep targets the 2027.1 WPILib, not the alpha year", async () => {
+		const vendordep = JSON.parse(
+			await readFile(
+				resolve(
+					catalogDir,
+					"modules/bline-starter/vendordeps/BLine-Lib-2027.json",
+				),
+				"utf8",
+			),
+		);
+		expect(vendordep.wpilibVersion).toBe("2027.1-1");
+		expect(vendordep.wpilibYear).toBeUndefined();
+		expect(vendordep.version).toBe("2027.0.0-beta.3");
+	});
+
+	test("workspace image primes the BLine starter so its JitPack artifact is cached", async () => {
+		const contents = await readFile(dockerfile, "utf8");
+		expect(contents).toContain(
+			"cp -a /opt/frc-catalog/modules/bline-starter /workspace/template",
+		);
 	});
 });

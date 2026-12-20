@@ -30,6 +30,7 @@ These rarely need changing in a standard deployment. Override them only if you n
 | `FRC_MIGRATIONS_DIR` | auto-detected from source | Path to DB migration files. Leave unset unless you are running a non-standard layout. |
 | `FRC_WEB_DIST_DIR` | `apps/web/dist` | Built React web shell assets. Must exist before starting; run `bun run build:web` first. |
 | `FRC_ASCOPE_DIST_DIR` | `dist/advantagescope` | Built AdvantageScope Lite assets. Populated by `bun run build:ascope`. |
+| `FRC_BLINE_DIST_DIR` | `dist/bline` | Built BLine path editor. Populated by `bun run build:bline` (part of `bun run build`), or by `bun run fetch:dist` from the CodeRunner release. A missing build makes `/bline/` serve a 503. |
 | `FRC_PATHPLANNER_DIST_DIR` | `dist/pathplanner` | Prebuilt PathPlanner web assets. Populated by `bun run fetch:pathplanner` (part of `bun run build`) or `bun run fetch:dist`. |
 
 `fetch:dist` gets the web shell and AdvantageScope from the CodeRunner release.
@@ -68,7 +69,7 @@ See [OAuth credentials](../deploying/oauth-credentials.md) for step-by-step regi
 | `GOOGLE_CLIENT_SECRET` | none | Google OAuth client secret. |
 | `CODERUNNER_DEMO_MODE` | `false` | On a control-plane server, `1`/`true` bypasses authentication and gives all visitors one admin session; never expose that server publicly. On the desktop app, setting it in the app's launch environment skips central sign-in and runs the local Demo admin session. Unset/false keeps normal central sign-in. Also enabled with the server `--demo` CLI flag. |
 | `CODERUNNER_ADMIN_EMAIL` | none | Comma-separated email addresses to bootstrap as admins with zero exec steps. Each is added to the allowlist at startup and granted the admin role on first OAuth sign-in; an existing account with that email is promoted to admin at the next startup. See [OAuth credentials](../deploying/oauth-credentials.md#the-easy-path-coderunner_admin_email). |
-| `CODERUNNER_DESKTOP_LAUNCH_GRANT_TTL_MS` | `3600000` (1 hour) | Lifetime of centrally issued desktop launch grants. The launcher stores the opaque grant with Electron OS-backed encryption and revalidates it online on every app start. Valid range: 60,000 ms (1 minute) through 86,400,000 ms (24 hours). |
+| `CODERUNNER_DESKTOP_LAUNCH_GRANT_TTL_MS` | `28800000` (8 hours) | Maximum lifetime of centrally issued desktop launch grants. The launcher stores the opaque grant with Electron OS-backed encryption and revalidates it online on every app start. Desktop grants also expire after 30 minutes without central activity. Valid range: 60,000 ms (1 minute) through 86,400,000 ms (24 hours). |
 
 ## Docker and Containers
 

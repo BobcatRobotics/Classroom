@@ -33,6 +33,23 @@ box with no configuration and no network access, which makes it useful for a
 first run, an offline classroom, or a demo. This is the default when you have not configured a
 remote catalog.
 
+The bundled modules are:
+
+| Module | What it is |
+| --- | --- |
+| Hello, World | A plain Java console program. |
+| Robot Starter | A WPILib and AdvantageKit command-based robot. |
+| OpMode Starter | A WPILib project with Autonomous, Teleop and Utility OpModes. |
+| BLine Paths | A simulated robot that follows paths drawn in the BLine editor. |
+
+BLine Paths pairs with the **BLine** tab: students draw paths there and the
+robot reads them from `src/main/deploy/autos/`. Its Gradle dependencies,
+including BLine-Lib from JitPack, are baked into the workspace image, so it
+builds offline like the other bundled modules. A remote catalog module that uses
+BLine-Lib needs the same `vendordeps/` file; note that WPILib 2027.1 requires
+`wpilibVersion` in a vendordep, so BLine-Lib's published `wpilibYear` file must
+be edited as the bundled module does.
+
 ### Remote catalog (your own lessons repo)
 
 Point CodeRunner at a public GitHub repository and it serves that repository's

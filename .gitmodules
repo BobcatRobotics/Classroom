@@ -1,3 +1,6 @@
 [submodule "vendor/AdvantageScope"]
 	path = vendor/AdvantageScope
 	url = https://github.com/Mechanical-Advantage/AdvantageScope.git
+[submodule "vendor/BLine-Web"]
+	path = vendor/BLine-Web
+	url = https://github.com/edanliahovetsky/BLine-Web.git

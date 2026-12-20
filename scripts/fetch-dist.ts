@@ -26,6 +26,8 @@ const tag =
 		? Bun.argv[tagArgIndex + 1]
 		: (Bun.env.DEMO_RELEASE_TAG ?? "");
 
+const BLINE_ASSET = "bline-dist.tar.gz";
+
 export function distArtifacts(
 	skipWeb: boolean,
 	distDir = resolve(repoRoot, "dist"),
@@ -82,6 +84,19 @@ async function main(): Promise<void> {
 		}
 	});
 	await fetchPathPlannerDist({ optional: true, distDir });
+	// Optional like PathPlanner: releases cut before the BLine editor shipped
+	// have no such asset, and /bline/ then serves a 503 explaining how to build it.
+	await withScratch(async (scratch) => {
+		await downloadAndExtract(
+			{
+				asset: BLINE_ASSET,
+				url: downloadUrl(BLINE_ASSET),
+				destDir: resolve(distDir, "bline"),
+				optional: true,
+			},
+			scratch,
+		);
+	});
 	console.log("\nPrebuilt distribution assets are ready.");
 }
 

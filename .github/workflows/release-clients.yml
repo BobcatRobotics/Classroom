@@ -57,6 +57,7 @@ jobs:
           name: client-assets
           path: |
             apps/launcher/dist/advantagescope
+            apps/launcher/dist/bline
             apps/launcher/dist/pathplanner
           if-no-files-found: error
           retention-days: 1

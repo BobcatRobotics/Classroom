@@ -697,9 +697,12 @@ export async function handleWorkspaceRoute(
 		);
 	}
 
-	// --- Deploy files (PathPlanner) endpoints ---
+	// --- Deploy files (PathPlanner, BLine) endpoints ---
 	if (suffix === "/api/deploy-files/snapshot" && request.method === "GET") {
-		return deployFilesSnapshotResponse(auth.workspace);
+		return deployFilesSnapshotResponse(
+			auth.workspace,
+			new URL(request.url).searchParams.get("root"),
+		);
 	}
 
 	if (suffix.startsWith("/api/deploy-files/")) {

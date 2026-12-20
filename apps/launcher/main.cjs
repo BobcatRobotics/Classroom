@@ -27,6 +27,7 @@ let runtimeProcess = null;
 let quitting = false;
 let runtimeUrl = null;
 let activeLaunchTicket = null;
+let logoutInProgress = false;
 const recentOutput = [];
 
 const runtimeDirectory = app.isPackaged
@@ -61,6 +62,7 @@ function runtimeEnvironment() {
 		FRC_WEB_DIST_DIR: join(runtimeDirectory, "web"),
 		FRC_ASCOPE_DIST_DIR: join(runtimeDirectory, "advantagescope"),
 		FRC_PATHPLANNER_DIST_DIR: join(runtimeDirectory, "pathplanner"),
+		FRC_BLINE_DIST_DIR: join(runtimeDirectory, "bline"),
 		CODERUNNER_CENTRAL_URL:
 			process.env.CODERUNNER_CENTRAL_URL || defaultCentralUrl,
 		LESSONS_CATALOG_DIR: join(runtimeDirectory, "catalog"),
@@ -150,6 +152,23 @@ async function cacheLaunchGrant(centralOrigin, runtimeTicket) {
 		await rm(temporaryPath, { force: true });
 		throw error;
 	}
+}
+
+async function logoutDesktop() {
+	if (logoutInProgress) return;
+	logoutInProgress = true;
+	activeLaunchTicket = null;
+	await clearCachedLaunchGrant();
+	if (runtimeProcess) {
+		const processToStop = runtimeProcess;
+		runtimeProcess = null;
+		processToStop.kill(process.platform === "win32" ? "SIGTERM" : "SIGTERM");
+	}
+	if (mainWindow && !mainWindow.isDestroyed()) {
+		void mainWindow.loadURL(progressPage());
+	}
+	await startAfterAuthorization();
+	logoutInProgress = false;
 }
 
 async function validateLaunchGrant(centralOrigin, runtimeTicket) {
@@ -357,6 +376,17 @@ function createWindow() {
 		}
 	});
 	mainWindow.on("ready-to-show", () => mainWindow?.show());
+	mainWindow.webContents.on("did-navigate", (_event, url) => {
+		try {
+			const navigated = new URL(url);
+			if (
+				navigated.pathname === "/login" &&
+				navigated.searchParams.get("logout") === "1"
+			) {
+				void logoutDesktop();
+			}
+		} catch {}
+	});
 	mainWindow.on("closed", () => {
 		mainWindow = null;
 		app.quit();

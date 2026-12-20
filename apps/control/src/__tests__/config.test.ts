@@ -57,9 +57,9 @@ describe("containerNetwork (via loadControlConfig)", () => {
 });
 
 describe("desktop launch grant TTL", () => {
-	test("defaults to one hour", () => {
+	test("defaults to eight hours", () => {
 		expect(loadControlConfig({ adminEmails: [] }).desktopLaunchGrantTtlMs).toBe(
-			60 * 60 * 1000,
+			8 * 60 * 60 * 1000,
 		);
 	});
 

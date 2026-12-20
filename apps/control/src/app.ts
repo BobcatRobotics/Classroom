@@ -1,6 +1,7 @@
 import type { AuthProvidersResponse } from "@frc-coderunner/contracts";
 import { handleAdminRoute } from "./app/admin-routes";
 import {
+	blineResponse,
 	handleUploadAsset,
 	pathplannerResponse,
 	scopeResponse,
@@ -250,6 +251,7 @@ export async function createApp(
 			url.pathname === "/healthz" ||
 			url.pathname.startsWith("/scope/") ||
 			url.pathname.startsWith("/pathplanner/") ||
+			url.pathname.startsWith("/bline/") ||
 			url.pathname.startsWith("/assets/") ||
 			url.pathname === "/coderunner-icon.png" ||
 			url.pathname === "/favicon.ico" ||
@@ -327,6 +329,13 @@ export async function createApp(
 			return pathplannerResponse(storage, url.pathname);
 		}
 
+		if (
+			(url.pathname === "/bline" || url.pathname.startsWith("/bline/")) &&
+			request.method === "GET"
+		) {
+			return blineResponse(storage, url.pathname);
+		}
+
 		if (url.pathname === "/api/auth/providers" && request.method === "GET") {
 			return jsonResponse({
 				providers: getEnabledAuthProviders(storage.config),
@@ -350,6 +359,14 @@ export async function createApp(
 				return jsonResponse(
 					getDemoSessionResponseBody(storage.config.localIdentity),
 				);
+			}
+			if (url.pathname === "/api/auth/sign-out" && request.method === "POST") {
+				const session = await getSessionFromRequest(storage, request);
+				if (session?.session.token) {
+					storage.db
+						.query("DELETE FROM session_policy WHERE token = ?")
+						.run(session.session.token);
+				}
 			}
 			return storage.auth.handler(request);
 		}
@@ -385,7 +402,7 @@ export async function createApp(
 		}
 
 		// --- Default-deny: everything below requires a session (or admin token). ---
-		// Public routes (healthz, scope, /pathplanner, /api/auth/providers, launcher auth, other api/auth routes, /, /login,
+		// Public routes (healthz, scope, /pathplanner, /bline, /api/auth/providers, launcher auth, other api/auth routes, /, /login,
 		// /coderunner-icon.png, /assets/*) are handled above.
 		// If we reach here without matching a gated route, we return 404.
 

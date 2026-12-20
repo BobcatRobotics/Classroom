@@ -16,7 +16,7 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { authClient } from "@/lib/auth-client";
+import { signOutCodeRunner } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 
 interface UserMenuProps {
@@ -27,6 +27,7 @@ interface UserMenuProps {
 	email: string;
 	avatarUrl: string | null;
 	isAdmin: boolean;
+	localLogout?: boolean;
 	layoutMenu?: ReactNode;
 	onRosterNameSaved: () => void;
 }
@@ -81,9 +82,8 @@ function Avatar({
 	);
 }
 
-async function signOut() {
-	await authClient.signOut();
-	window.location.assign("/login");
+async function signOut(localLogout: boolean) {
+	await signOutCodeRunner(localLogout);
 }
 
 function navigateToAdmin() {
@@ -98,6 +98,7 @@ export function UserMenu({
 	email,
 	avatarUrl,
 	isAdmin,
+	localLogout = false,
 	layoutMenu,
 	onRosterNameSaved,
 }: UserMenuProps) {
@@ -203,7 +204,7 @@ export function UserMenu({
 						) : null}
 						{layoutMenu}
 						<DropdownMenuItem
-							onClick={() => void signOut()}
+							onClick={() => void signOut(localLogout)}
 							className="gap-2.5 px-2.5 py-2 text-[12.5px]"
 						>
 							<LogOut className="size-[15px] text-muted-foreground" />

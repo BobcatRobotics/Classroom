@@ -105,6 +105,11 @@ export type AuthContext = {
 		slug: string;
 	};
 	workspace: WorkspaceRow;
+	session?: {
+		token: string;
+		idleExpiresAt: string;
+		absoluteExpiresAt: string;
+	};
 };
 
 export class SlugTakenError extends Error {

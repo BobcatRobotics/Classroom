@@ -299,12 +299,14 @@ export async function scopeResponse(
 	return staticFileResponse(storage.config.advantageScopeDistDir, assetPath);
 }
 
-export async function pathplannerResponse(
-	storage: AppStorage,
+async function toolDistResponse(
+	distDir: string,
+	prefix: string,
+	label: string,
+	missingMessage: string,
 	pathname: string,
 ): Promise<Response> {
-	let suffix =
-		pathname === "/pathplanner" ? "" : pathname.slice("/pathplanner/".length);
+	let suffix = pathname === prefix ? "" : pathname.slice(`${prefix}/`.length);
 	if (suffix === "" || suffix === "/") {
 		suffix = "index.html";
 	}
@@ -313,24 +315,44 @@ export async function pathplannerResponse(
 	try {
 		assetPath = decodeURIComponent(suffix);
 	} catch {
-		return new Response("Invalid PathPlanner asset path.", { status: 400 });
+		return new Response(`Invalid ${label} asset path.`, { status: 400 });
 	}
 	const safePath = safeRelativeAssetPath(assetPath);
 	if (!safePath) {
-		return new Response("Invalid PathPlanner asset path.", { status: 400 });
+		return new Response(`Invalid ${label} asset path.`, { status: 400 });
 	}
 
-	const response = await staticFileResponse(
-		storage.config.pathplannerDistDir,
-		safePath,
-	);
+	const response = await staticFileResponse(distDir, safePath);
 	if (response.status === 404 && safePath === "index.html") {
-		return htmlResponse(
-			"PathPlanner has not been fetched yet. Run `bun run fetch:dist` (or rebuild the control image) to install the PathPlanner web dist.",
-			{ status: 503 },
-		);
+		return htmlResponse(missingMessage, { status: 503 });
 	}
 	return response;
+}
+
+export function pathplannerResponse(
+	storage: AppStorage,
+	pathname: string,
+): Promise<Response> {
+	return toolDistResponse(
+		storage.config.pathplannerDistDir,
+		"/pathplanner",
+		"PathPlanner",
+		"PathPlanner has not been fetched yet. Run `bun run fetch:dist` (or rebuild the control image) to install the PathPlanner web dist.",
+		pathname,
+	);
+}
+
+export function blineResponse(
+	storage: AppStorage,
+	pathname: string,
+): Promise<Response> {
+	return toolDistResponse(
+		storage.config.blineDistDir,
+		"/bline",
+		"BLine",
+		"BLine has not been built yet. Run `bun run build:bline` (or rebuild the control image) to install the BLine editor.",
+		pathname,
+	);
 }
 
 export function userAssetsPath(workspace: {

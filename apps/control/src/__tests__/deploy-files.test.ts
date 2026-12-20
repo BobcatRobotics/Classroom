@@ -523,3 +523,285 @@ describe("GET /pathplanner/", () => {
 		);
 	});
 });
+
+describe("GET /bline/", () => {
+	test("serves the built editor without auth, ignoring the ?ws= query", async () => {
+		const docker = createFakeDocker();
+		await withApp(
+			async (app) => {
+				const index = await app.fetch(
+					new Request("http://localhost/bline/?ws=alice"),
+				);
+				expect(index.status).toBe(200);
+				expect(await index.text()).toContain("BLine test dist");
+
+				const js = await app.fetch(
+					new Request("http://localhost/bline/assets/app.js"),
+				);
+				expect(js.status).toBe(200);
+			},
+			{ dockerRunner: docker.runner },
+		);
+	});
+
+	test("rejects traversal outside the dist dir", async () => {
+		const docker = createFakeDocker();
+		await withApp(
+			async (app) => {
+				const resp = await app.fetch(
+					new Request("http://localhost/bline/..%2fsecrets"),
+				);
+				expect(resp.status).toBe(400);
+			},
+			{ dockerRunner: docker.runner },
+		);
+	});
+
+	test("503s the index when the dist is absent", async () => {
+		const docker = createFakeDocker();
+		await withApp(
+			async (app) => {
+				const resp = await app.fetch(new Request("http://localhost/bline/"));
+				expect(resp.status).toBe(503);
+			},
+			{
+				dockerRunner: docker.runner,
+				blineDistDir: "/nonexistent-bline-dist",
+			},
+		);
+	});
+});
+
+const AUTOS = "src/main/deploy/autos";
+
+function deployFilesUrl(path: string): string {
+	return `http://localhost/u/alice/api/deploy-files/${path}`;
+}
+
+describe("BLine autos root", () => {
+	test("is excluded from the default snapshot but served by ?root=, skipping dotfiles", async () => {
+		const docker = createFakeDocker();
+		await withApp(
+			async (app) => {
+				const cookie = cookieFrom(await login(app, "alice"));
+				const projectPath = workspaceProjectPath(app, "alice");
+				await seedDeployTree(projectPath);
+				await mkdir(join(projectPath, AUTOS, "paths"), { recursive: true });
+				await writeFile(join(projectPath, AUTOS, "config.json"), "{}", "utf8");
+				await writeFile(
+					join(projectPath, AUTOS, "paths", "score.json"),
+					'{"path_elements":[]}',
+					"utf8",
+				);
+				await writeFile(join(projectPath, AUTOS, ".DS_Store"), "junk", "utf8");
+
+				const defaultResp = await app.fetch(
+					new Request(deployFilesUrl("snapshot"), { headers: { cookie } }),
+				);
+				const defaultBody =
+					(await defaultResp.json()) as DeployFilesSnapshotResponse;
+				expect(
+					defaultBody.files.some((f) => f.path.startsWith(`${AUTOS}/`)),
+				).toBe(false);
+
+				const resp = await app.fetch(
+					new Request(deployFilesUrl(`snapshot?root=${AUTOS}`), {
+						headers: { cookie },
+					}),
+				);
+				expect(resp.status).toBe(200);
+				const body = (await resp.json()) as DeployFilesSnapshotResponse;
+				expect(body.files.map((f) => f.path).sort()).toEqual([
+					`${AUTOS}/config.json`,
+					`${AUTOS}/paths/score.json`,
+				]);
+				expect(body.truncated).toBeUndefined();
+			},
+			{ dockerRunner: docker.runner },
+		);
+	});
+
+	test("rejects an unknown snapshot root", async () => {
+		const docker = createFakeDocker();
+		await withApp(
+			async (app) => {
+				const cookie = cookieFrom(await login(app, "alice"));
+				for (const root of ["src/main/java", "..", "src/main/deploy"]) {
+					const resp = await app.fetch(
+						new Request(deployFilesUrl(`snapshot?root=${root}`), {
+							headers: { cookie },
+						}),
+					);
+					expect(resp.status).toBe(400);
+				}
+			},
+			{ dockerRunner: docker.runner },
+		);
+	});
+
+	test("flags a snapshot cut short by the aggregate cap as truncated", async () => {
+		const docker = createFakeDocker();
+		await withApp(
+			async (app) => {
+				const cookie = cookieFrom(await login(app, "alice"));
+				const pathsDir = join(
+					workspaceProjectPath(app, "alice"),
+					AUTOS,
+					"paths",
+				);
+				await mkdir(pathsDir, { recursive: true });
+				const oneMib = "x".repeat(1024 * 1024);
+				for (let i = 0; i < 30; i += 1) {
+					await writeFile(join(pathsDir, `Big${i}.json`), oneMib, "utf8");
+				}
+
+				const resp = await app.fetch(
+					new Request(deployFilesUrl(`snapshot?root=${AUTOS}`), {
+						headers: { cookie },
+					}),
+				);
+				const body = (await resp.json()) as DeployFilesSnapshotResponse;
+				expect(body.truncated).toBe(true);
+				expect(body.files.length).toBeLessThan(30);
+			},
+			{ dockerRunner: docker.runner },
+		);
+	});
+
+	test("writes, overwrites, and deletes files, creating parent directories", async () => {
+		const docker = createFakeDocker();
+		await withApp(
+			async (app) => {
+				const cookie = cookieFrom(await login(app, "alice"));
+				const target = join(
+					workspaceProjectPath(app, "alice"),
+					AUTOS,
+					"paths",
+					"my path.json",
+				);
+				const url = deployFilesUrl(`${AUTOS}/paths/my%20path.json`);
+				const put = (body: string) =>
+					app.fetch(
+						new Request(url, { method: "PUT", headers: { cookie }, body }),
+					);
+
+				expect((await put('{"long": "value"}')).status).toBe(200);
+				expect((await put("{}")).status).toBe(200);
+				expect(await readFile(target, "utf8")).toBe("{}");
+
+				const del = await app.fetch(
+					new Request(url, { method: "DELETE", headers: { cookie } }),
+				);
+				expect(del.status).toBe(200);
+				const gone = await app.fetch(
+					new Request(url, { method: "DELETE", headers: { cookie } }),
+				);
+				expect(gone.status).toBe(404);
+			},
+			{ dockerRunner: docker.runner },
+		);
+	});
+
+	test("rejects writes and deletes to siblings of the root, and traversal out of it", async () => {
+		const docker = createFakeDocker();
+		await withApp(
+			async (app) => {
+				const cookie = cookieFrom(await login(app, "alice"));
+				for (const path of [
+					"src/main/deploy/autos-evil/x.json",
+					"src/main/deploy/autos.json",
+					"src/main/deploy/example.txt",
+				]) {
+					for (const method of ["PUT", "DELETE"]) {
+						const resp = await app.fetch(
+							new Request(deployFilesUrl(path), {
+								method,
+								headers: { cookie },
+								body: method === "PUT" ? "x" : null,
+							}),
+						);
+						expect(resp.status).toBe(403);
+					}
+				}
+
+				for (const raw of [`${AUTOS}/..%2fescape.json`, `${AUTOS}/.hidden`]) {
+					const resp = await app.fetch(
+						new Request(deployFilesUrl(raw), {
+							method: "PUT",
+							headers: { cookie },
+							body: "x",
+						}),
+					);
+					expect(resp.status).toBe(400);
+				}
+
+				const collapsed = await app.fetch(
+					new Request(deployFilesUrl(`${AUTOS}/%2e%2e/escape.json`), {
+						method: "PUT",
+						headers: { cookie },
+						body: "x",
+					}),
+				);
+				expect(collapsed.status).toBe(403);
+			},
+			{ dockerRunner: docker.runner },
+		);
+	});
+
+	test("rejects oversized bodies with 413", async () => {
+		const docker = createFakeDocker();
+		await withApp(
+			async (app) => {
+				const cookie = cookieFrom(await login(app, "alice"));
+				const resp = await app.fetch(
+					new Request(deployFilesUrl(`${AUTOS}/paths/big.json`), {
+						method: "PUT",
+						headers: { cookie },
+						body: "x".repeat(5 * 1024 * 1024 + 1),
+					}),
+				);
+				expect(resp.status).toBe(413);
+			},
+			{ dockerRunner: docker.runner },
+		);
+	});
+
+	test("refuses to write through a symlinked file or directory, leaving the target untouched", async () => {
+		const docker = createFakeDocker();
+		await withApp(
+			async (app, root) => {
+				const cookie = cookieFrom(await login(app, "alice"));
+				const projectPath = workspaceProjectPath(app, "alice");
+				await mkdir(join(projectPath, AUTOS), { recursive: true });
+
+				const outsideFile = join(root, "outside-target.db");
+				await writeFile(outsideFile, "untouched", "utf8");
+				await symlink(outsideFile, join(projectPath, AUTOS, "config.json"));
+
+				const outsideDir = join(root, "outside-dir");
+				await mkdir(outsideDir, { recursive: true });
+				await symlink(outsideDir, join(projectPath, AUTOS, "paths"));
+
+				const viaFile = await app.fetch(
+					new Request(deployFilesUrl(`${AUTOS}/config.json`), {
+						method: "PUT",
+						headers: { cookie },
+						body: "pwned",
+					}),
+				);
+				const viaDir = await app.fetch(
+					new Request(deployFilesUrl(`${AUTOS}/paths/p.json`), {
+						method: "PUT",
+						headers: { cookie },
+						body: "pwned",
+					}),
+				);
+				expect(viaFile.status).toBe(403);
+				expect(viaDir.status).toBe(403);
+				expect(await readFile(outsideFile, "utf8")).toBe("untouched");
+				expect(await Bun.file(join(outsideDir, "p.json")).exists()).toBe(false);
+			},
+			{ dockerRunner: docker.runner },
+		);
+	});
+});

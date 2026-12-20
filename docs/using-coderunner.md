@@ -23,6 +23,11 @@ In the desktop app, standard editor shortcuts such as copy and paste use the
 platform's usual modifier: **Command** on macOS and **Control** on Windows.
 VS Code's own Run/Stop keybindings remain unchanged.
 
+Use **User menu → Logout** when you finish. CodeRunner immediately invalidates
+the session, clears browser login state and cached desktop sign-in data, and
+preserves saved project files. Sessions also expire after 30 minutes without
+activity or after 8 hours total, whichever comes first.
+
 ## Install editor extensions
 
 Open **Extensions** from the editor's activity bar, search the Open VSX
@@ -86,7 +91,7 @@ independently rerun tests performed on the laptop.
 4. Click **Stop** when you are finished, or **Restart** to stop the code and re-run with any changes you've made.
 
 Build output and robot output appear in the **Console** tab. Use the top-bar
-**AdvantageScope**, **PathPlanner** and **Preview** tabs to switch the tool
+**AdvantageScope**, **PathPlanner**, **BLine** and **Preview** tabs to switch the tool
 beside the editor. Preview opens by default for robot projects; switching tabs
 does not reload any of them.
 
@@ -109,6 +114,29 @@ project reloads PathPlanner with the new project's files.
 
 PathPlanner robot telemetry and hot reload are not connected. Use AdvantageScope
 for simulated robot telemetry.
+
+## BLine
+
+The **BLine** tab opens the [BLine](https://docs.bline.run/) path editor. You draw
+a path by placing points on the field, and BLine-Lib (a library your robot code
+uses) follows it. The **BLine Paths** lesson is a ready-made robot that does this
+in simulation; load it from **Switch Project**.
+
+BLine writes to `src/main/deploy/autos/` in the current project:
+`config.json`, `project.json` and one file per path in `paths/`. The first time
+you open the tab in a project with an empty `autos` folder, BLine creates
+`config.json` and `project.json` there. Your robot code loads a path by name,
+for example `new Path("start-to-score")` reads `paths/start-to-score.json`.
+
+Edits save automatically. If you edit one of these files directly in VSCodium,
+refresh the CodeRunner page before looking for that change in BLine, and do the
+same if BLine reports that the files changed while it was open. Switching or
+resetting the project reloads BLine with the new project's files. BLine stays
+loaded when you switch to another tool tab, but closing the tools pane unloads
+it.
+
+BLine is not connected to robot telemetry. Use AdvantageScope for the simulated
+robot, and run the robot from the Driver Station to see a path being followed.
 
 ## Preview
 

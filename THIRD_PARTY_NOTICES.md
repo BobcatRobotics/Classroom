@@ -13,6 +13,8 @@ endorse or are affiliated with CodeRunner.
 | --- | --- | --- | --- |
 | [AdvantageScope](https://github.com/Mechanical-Advantage/AdvantageScope) (**modified**) | v27.0.0-beta-1 | BSD-3-Clause | AS Lite assets compiled into the control image |
 | [PathPlanner](https://github.com/mjansen4857/pathplanner) (**modified**) | release artifact | MIT | web assets bundled into the control image |
+| [BLine-Web](https://github.com/edanliahovetsky/BLine-Web) (**modified**) | v1.0.0 | BSD-3-Clause | path editor built into the control image |
+| [BLine-Lib](https://github.com/edanliahovetsky/BLine-Lib) | v2027.0.0-beta.3 | BSD-3-Clause | jar primed into the workspace image's Gradle cache; used by the bundled `bline-starter` lesson |
 | [VSCodium](https://github.com/VSCodium/vscodium) / Code – OSS (**modified**) | 1.126.04524 | MIT | `reh-web` build, base of the workspace image |
 | [linuxserver/vscodium-web](https://github.com/linuxserver/docker-vscodium-web) image | 1.126.04524-ls35 | GPL-3.0 | base image, unmodified |
 | [Eclipse Temurin JDK](https://adoptium.net/) | 17.0.15+6 and 21.0.12.1+1 | GPL-2.0 with Classpath Exception | project/simulation and JDT LS runtimes in the workspace image |
@@ -43,6 +45,15 @@ CodeRunner redistributes a **modified** PathPlanner web build from the
 [`mathewdunne/pathplanner-web`](https://github.com/mathewdunne/pathplanner-web)
 fork. It adds an embedded entry point and HTTP-backed project file access for
 CodeRunner. The upstream project remains copyright Michael Jansen.
+
+CodeRunner redistributes a **modified** build of the BLine path editor (BLine-Web). The
+patches are kept at source level in [`patches/bline/`](./patches/bline/). They add a
+`coderunner` shell that saves the project's `src/main/deploy/autos` files through
+CodeRunner's deploy-files API instead of browser storage, keep user data in memory, and
+turn off the bug-report link. The upstream project remains copyright Edan Liahovetsky and
+Rebel Robotics (FRC 2638). The `bline-starter` lesson ships BLine-Lib's vendordep with one
+change: `wpilibYear` is replaced by `wpilibVersion` because the WPILib 2027.1 build tools
+require it.
 
 CodeRunner also redistributes a **modified** VSCodium `reh-web` build. The
 workspace image rewrites the stale VS Code revision in
@@ -80,6 +91,40 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+
+## BLine-Web and BLine-Lib
+
+BSD 3-Clause License
+
+Copyright (c) 2025, Edan Liahovetsky
+Copyright (c) 2025, Rebel Robotics (FRC 2638)
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 

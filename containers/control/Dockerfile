@@ -2,12 +2,12 @@
 #
 # Multi-stage build that produces a self-contained image: Bun runtime, control
 # plane source, production node_modules, web shell dist, AdvantageScope Lite
-# dist, bundled lesson catalog, migrations, and ops scripts. The emscripten
-# (emsdk) toolchain needed to compile AdvantageScope's wasm lives only in a
-# build stage — neither CI runners nor operators install it.
+# dist, BLine editor dist, bundled lesson catalog, migrations, and ops scripts.
+# The emscripten (emsdk) toolchain needed to compile AdvantageScope's wasm
+# lives only in a build stage — neither CI runners nor operators install it.
 #
 # Build context is the repo root (like containers/code/Dockerfile) and needs
-# the vendor/AdvantageScope submodule initialized:
+# the vendor/AdvantageScope and vendor/BLine-Web submodules initialized:
 #   bun run docker:build:control
 #
 # See docs/decisions/031-containerized-control-plane.md.
@@ -53,16 +53,37 @@ WORKDIR /repo
 # only it — copying all of .git would bust this layer's cache on every
 # commit).
 COPY .git/modules/vendor/AdvantageScope/ .git/modules/vendor/AdvantageScope/
-COPY vendor/ vendor/
-COPY patches/ patches/
+COPY vendor/AdvantageScope/ vendor/AdvantageScope/
+COPY patches/advantagescope/ patches/advantagescope/
 COPY assets/ assets/
 # Only the two scripts this stage runs — copying all of scripts/ would rerun
 # the expensive wasm compile whenever any unrelated ops script changes.
-COPY scripts/build-ascope-lite.ts scripts/apply-ascope-patches.ts scripts/
+COPY scripts/build-ascope-lite.ts scripts/apply-ascope-patches.ts scripts/apply-patches.ts scripts/
 RUN git config --global --add safe.directory '*'
 # /usr/bin first so the nodesource node/npm win over emsdk's bundled runtime;
 # the wasm step re-prepends the emsdk paths itself (envWithEmsdk).
 RUN PATH="/usr/bin:${PATH}" bun scripts/build-ascope-lite.ts
+
+# ── Stage 2b: BLine editor build ───────────────────────────────────────
+# The BLine path editor (vendor/BLine-Web plus patches/bline) is a plain Vite
+# app, so unlike AdvantageScope it needs only Node. The gitdir is copied for
+# the same reason as above: apply-patches.ts runs `git apply` through
+# `git -C vendor/BLine-Web`. The result is architecture-independent.
+FROM node:24-bookworm-slim AS bline-build
+ARG BUN_VERSION
+RUN apt-get update -qq \
+    && apt-get install -y --no-install-recommends git curl ca-certificates unzip \
+    && rm -rf /var/lib/apt/lists/*
+RUN curl -fsSL https://bun.sh/install | bash -s "bun-v${BUN_VERSION}" \
+    && ln -s /root/.bun/bin/bun /usr/local/bin/bun
+
+WORKDIR /repo
+COPY .git/modules/vendor/BLine-Web/ .git/modules/vendor/BLine-Web/
+COPY vendor/BLine-Web/ vendor/BLine-Web/
+COPY patches/bline/ patches/bline/
+COPY scripts/build-bline.ts scripts/apply-bline-patches.ts scripts/apply-patches.ts scripts/
+RUN git config --global --add safe.directory '*'
+RUN bun scripts/build-bline.ts
 
 # ── Stage 3: ascope dist hand-off ──────────────────────────────────────
 # Filesystem-only stage holding the built AdvantageScope Lite dist. Downstream
@@ -73,6 +94,12 @@ RUN PATH="/usr/bin:${PATH}" bun scripts/build-ascope-lite.ts
 # wasm/JS output is architecture-independent anyway.
 FROM scratch AS ascope-dist
 COPY --from=ascope-build /repo/dist/advantagescope /
+
+# ── Stage 3a: BLine dist hand-off ──────────────────────────────────────
+# Filesystem-only stage so the desktop launcher build can export the editor
+# with `--target bline-dist` (like ascope-dist) without building the runtime.
+FROM scratch AS bline-dist
+COPY --from=bline-build /repo/dist/bline /
 
 # ── Stage 3b: PathPlanner web dist ─────────────────────────────────────
 # Prebuilt in the pathplanner-web fork's CI (Flutter stays out of this
@@ -127,6 +154,7 @@ RUN apt-get update -qq \
 FROM scratch AS dist-export
 COPY --from=web-build /repo/apps/web/dist /web-dist
 COPY --from=ascope-dist / /ascope-dist
+COPY --from=bline-build /repo/dist/bline /bline-dist
 
 # ── Stage 5: runtime (default build target) ────────────────────────────
 FROM oven/bun:${BUN_VERSION}
@@ -156,10 +184,11 @@ COPY scripts/ scripts/
 COPY catalog/ catalog/
 COPY --from=web-build /repo/apps/web/dist apps/web/dist
 COPY --from=ascope-dist / dist/advantagescope
+COPY --from=bline-build /repo/dist/bline dist/bline
 COPY --from=pathplanner-dist /pathplanner-dist dist/pathplanner
 
-# License texts travel with the image, not just the repo: this image ships a
-# patched AdvantageScope build, and BSD-3-Clause requires the notice to
+# License texts travel with the image, not just the repo: this image ships
+# patched AdvantageScope and BLine builds, and BSD-3-Clause requires the notice to
 # accompany the binary distribution. Last of the COPY layers so editing the
 # notices doesn't invalidate the install or dist layers above.
 COPY LICENSE THIRD_PARTY_NOTICES.md /usr/share/coderunner/

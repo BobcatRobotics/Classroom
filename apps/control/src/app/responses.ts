@@ -3,6 +3,7 @@ import {
 	heartbeatRequestSchema,
 	type SessionResponse,
 } from "@frc-coderunner/contracts";
+import { touchSessionActivity } from "../auth/middleware";
 import { CapacityExceededError, type CodeContainerStatus } from "../containers";
 import type { WorkspaceRuntime } from "../runtime";
 import type { AppStorage, AuthContext } from "../storage";
@@ -55,6 +56,14 @@ export function sessionResponse(
 			currentModuleKind: auth.workspace.current_module_kind ?? null,
 			projectEmpty: options.projectEmpty,
 		},
+		...(auth.session
+			? {
+					sessionPolicy: {
+						idleExpiresAt: auth.session.idleExpiresAt,
+						absoluteExpiresAt: auth.session.absoluteExpiresAt,
+					},
+				}
+			: {}),
 		...(options.demo ? { demo: true } : {}),
 	};
 }
@@ -98,6 +107,9 @@ export async function readHeartbeatRequest(
 	const input = text.trim() ? JSON.parse(text) : {};
 	const parsed = heartbeatRequestSchema.parse(input);
 	storage.touchContainerLeaseActivity(auth.workspace.id);
+	if (parsed.active) {
+		touchSessionActivity(storage, auth.session?.token ?? "");
+	}
 	return { ok: true, closing: parsed.closing ?? false };
 }
 

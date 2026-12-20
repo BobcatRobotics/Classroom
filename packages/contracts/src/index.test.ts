@@ -365,6 +365,8 @@ describe("deployFilePathSchema", () => {
 			"src/main/deploy/pathplanner/autos/Two Piece (Left).auto",
 			"src/main/deploy/pathplanner/settings.json",
 			"src/main/deploy/choreo/Trajectory.traj",
+			"src/main/deploy/autos/config.json",
+			"src/main/deploy/autos/paths/start to score.json",
 		]) {
 			expect(deployFilePathSchema.safeParse(path).success).toBe(true);
 		}
@@ -417,6 +419,15 @@ describe("deployFilesSnapshotResponseSchema", () => {
 					content: "{}",
 				},
 			],
+		});
+		expect(parsed.success).toBe(true);
+	});
+
+	test("accepts a truncated flag", () => {
+		const parsed = deployFilesSnapshotResponseSchema.safeParse({
+			ok: true,
+			files: [],
+			truncated: true,
 		});
 		expect(parsed.success).toBe(true);
 	});

@@ -1,6 +1,7 @@
 import { LoaderPinwheel } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
+import { BLinePane } from "@/components/BLinePane";
 import { DemoBanner } from "@/components/DemoBanner";
 import { DriverStation } from "@/components/DriverStation";
 import { EditorPane } from "@/components/EditorPane";
@@ -264,6 +265,7 @@ export function WorkspacePage() {
 				email={email}
 				avatarUrl={avatarUrl}
 				isAdmin={isAdmin}
+				localLogout={isDemo}
 				onSwitchProject={() => setSwitchOpen(true)}
 				onSelectTool={onSelectTool}
 				onCloseTool={onCloseTool}
@@ -304,7 +306,7 @@ export function WorkspacePage() {
 						pathplanner={
 							<PathPlannerPane key={reloadNonce} workspaceSlug={simSlug} />
 						}
-						bline={null} // TODO: When bline is ready
+						bline={<BLinePane key={reloadNonce} workspaceSlug={simSlug} />}
 						preview={
 							<PreviewPane
 								workspaceSlug={workspaceSlug}

@@ -15,6 +15,7 @@ import { join, resolve } from "node:path";
 import { test as base } from "@playwright/test";
 import {
 	createAdvantageScopeDist,
+	createBLineDist,
 	createCatalogDir,
 	createPathPlannerDist,
 	MockWorkspaceRuntimeProvider,
@@ -104,6 +105,7 @@ export const test = base.extend<AppFixtures & AppOptions>({
 		const catalogDir = await createCatalogDir(root);
 		const ascopeDistDir = await createAdvantageScopeDist(root);
 		const pathplannerDistDir = await createPathPlannerDist(root);
+		const blineDistDir = await createBLineDist(root);
 		const webDistDir = resolve(__dirname, "../../apps/web/dist");
 
 		const runtime = new MockWorkspaceRuntimeProvider();
@@ -122,6 +124,7 @@ export const test = base.extend<AppFixtures & AppOptions>({
 				webDistDir,
 				advantageScopeDistDir: ascopeDistDir,
 				pathplannerDistDir,
+				blineDistDir,
 				sessionSecret: "e2e-session-secret",
 				baseUrl,
 				idleStopMinutes: 30,

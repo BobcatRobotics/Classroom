@@ -22,6 +22,7 @@ export type ControlConfig = {
 	webDistDir: string;
 	advantageScopeDistDir: string;
 	pathplannerDistDir: string;
+	blineDistDir: string;
 	sessionSecret: string;
 	baseUrl: string;
 	githubClientId: string | null;
@@ -345,6 +346,11 @@ export function loadControlConfig(
 				Bun.env.FRC_PATHPLANNER_DIST_DIR ??
 				resolve(repoRoot, "dist", "pathplanner"),
 		),
+		blineDistDir: resolve(
+			input.blineDistDir ??
+				Bun.env.FRC_BLINE_DIST_DIR ??
+				resolve(repoRoot, "dist", "bline"),
+		),
 		sessionSecret:
 			input.sessionSecret ??
 			Bun.env.BETTER_AUTH_SECRET ??
@@ -427,7 +433,7 @@ export function loadControlConfig(
 			input.desktopLaunchGrantTtlMs === undefined
 				? Bun.env.CODERUNNER_DESKTOP_LAUNCH_GRANT_TTL_MS
 				: String(input.desktopLaunchGrantTtlMs),
-			60 * 60 * 1000,
+			8 * 60 * 60 * 1000,
 			"CODERUNNER_DESKTOP_LAUNCH_GRANT_TTL_MS",
 			60 * 1000,
 			24 * 60 * 60 * 1000,

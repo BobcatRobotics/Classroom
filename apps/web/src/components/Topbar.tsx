@@ -12,6 +12,7 @@ interface TopbarProps {
 	email: string;
 	avatarUrl: string | null;
 	isAdmin: boolean;
+	localLogout?: boolean;
 	onSwitchProject: () => void;
 	onSelectTool: (tool: WorkspaceTool) => void;
 	onCloseTool: () => void;
@@ -28,6 +29,7 @@ export function Topbar({
 	email,
 	avatarUrl,
 	isAdmin,
+	localLogout,
 	onSwitchProject,
 	onSelectTool,
 	onCloseTool,
@@ -59,6 +61,7 @@ export function Topbar({
 					email={email}
 					avatarUrl={avatarUrl}
 					isAdmin={isAdmin}
+					localLogout={localLogout}
 					onRosterNameSaved={onRosterNameSaved}
 				/>
 			</div>

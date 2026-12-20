@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { signOutCodeRunner } from "@/lib/auth-client";
 import type { SessionResponse } from "@/lib/contracts";
 
 type LoadState =
@@ -64,17 +65,56 @@ export function useSession(workspaceSlug: string | null, reloadKey = 0) {
 	}, [workspaceSlug, reloadKey]);
 
 	// Workspace activity heartbeat every 60s for idle-container accounting.
+	const localLogout = state.status === "ready" && state.session.demo === true;
+	const absoluteExpiresAt =
+		state.status === "ready"
+			? state.session.sessionPolicy?.absoluteExpiresAt
+			: undefined;
 	useEffect(() => {
 		if (!workspaceSlug) return;
+		let activityPending = false;
+		let idleTimeout: number | undefined;
+		let absoluteTimeout: number | undefined;
+		const activityListeners: Array<{
+			event: keyof WindowEventMap;
+			listener: EventListener;
+		}> = [];
+		if (state.status === "ready") {
+			const absoluteMs = absoluteExpiresAt
+				? Date.parse(absoluteExpiresAt) - Date.now()
+				: 8 * 60 * 60 * 1000;
+			if (absoluteMs > 0) {
+				absoluteTimeout = window.setTimeout(() => {
+					void signOutCodeRunner(localLogout);
+				}, absoluteMs);
+			}
+
+			const resetIdleTimer = () => {
+				activityPending = true;
+				if (idleTimeout !== undefined) window.clearTimeout(idleTimeout);
+				idleTimeout = window.setTimeout(
+					() => void signOutCodeRunner(localLogout),
+					30 * 60 * 1000,
+				);
+			};
+			const events = ["pointerdown", "keydown", "touchstart"] as const;
+			for (const event of events) {
+				const listener: EventListener = () => resetIdleTimer();
+				activityListeners.push({ event, listener });
+				window.addEventListener(event, listener, { passive: true });
+			}
+			resetIdleTimer();
+		}
 
 		const sendHeartbeat = (closing = false) => {
 			void fetch(`/u/${workspaceSlug}/api/heartbeat`, {
 				method: "POST",
 				credentials: "same-origin",
 				headers: { "content-type": "application/json" },
-				body: JSON.stringify({ closing }),
+				body: JSON.stringify({ closing, active: activityPending }),
 				keepalive: true,
 			});
+			activityPending = false;
 		};
 
 		const onPageHide = () => sendHeartbeat(true);
@@ -85,8 +125,13 @@ export function useSession(workspaceSlug: string | null, reloadKey = 0) {
 		return () => {
 			window.clearInterval(interval);
 			window.removeEventListener("pagehide", onPageHide);
+			for (const { event, listener } of activityListeners) {
+				window.removeEventListener(event, listener);
+			}
+			if (idleTimeout !== undefined) window.clearTimeout(idleTimeout);
+			if (absoluteTimeout !== undefined) window.clearTimeout(absoluteTimeout);
 		};
-	}, [workspaceSlug]);
+	}, [workspaceSlug, state.status, localLogout, absoluteExpiresAt]);
 
 	if (!workspaceSlug) {
 		return { status: "error", message: "Workspace route is invalid." } as const;

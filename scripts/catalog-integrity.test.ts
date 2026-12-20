@@ -23,7 +23,12 @@ describe("bundled lesson catalog", () => {
 
 		expect(catalog.schemaVersion).toBe(1);
 		const ids = catalog.modules.map((module) => module.id).sort();
-		expect(ids).toEqual(["hello-world", "opmode-starter", "robot-starter"]);
+		expect(ids).toEqual([
+			"bline-starter",
+			"hello-world",
+			"opmode-starter",
+			"robot-starter",
+		]);
 	});
 
 	test("every module subdir exists and is non-empty", async () => {
@@ -73,6 +78,28 @@ describe("bundled lesson catalog", () => {
 			expectCatalogFile("modules/opmode-starter/README.md"),
 			expectCatalogFile(
 				"modules/opmode-starter/src/main/java/first/robot/Robot.java",
+			),
+		]);
+	});
+
+	test("bline-starter ships the BLine-Lib vendordep and a sample autos folder", async () => {
+		await Promise.all([
+			expectCatalogFile("modules/bline-starter/build.gradle"),
+			expectCatalogFile("modules/bline-starter/gradlew"),
+			expectCatalogFile("modules/bline-starter/README.md"),
+			expectCatalogFile("modules/bline-starter/vendordeps/CommandsV3.json"),
+			expectCatalogFile("modules/bline-starter/vendordeps/BLine-Lib-2027.json"),
+			expectCatalogFile(
+				"modules/bline-starter/src/main/deploy/autos/config.json",
+			),
+			expectCatalogFile(
+				"modules/bline-starter/src/main/deploy/autos/project.json",
+			),
+			expectCatalogFile(
+				"modules/bline-starter/src/main/deploy/autos/paths/start-to-score.json",
+			),
+			expectCatalogFile(
+				"modules/bline-starter/src/main/java/first/robot/Autos.java",
 			),
 		]);
 	});

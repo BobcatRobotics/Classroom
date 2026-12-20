@@ -62,12 +62,40 @@ function launcherIdentityForTicket(
 	if (!BASE64URL_32_BYTE_PATTERN.test(runtimeTicket)) return null;
 	const grant = storage.db
 		.query(
-			"SELECT user_id FROM launcher_runtime_grants WHERE token_hash = ? AND expires_at > ?",
+			"SELECT user_id, expires_at, idle_expires_at, absolute_expires_at FROM launcher_runtime_grants WHERE token_hash = ?",
 		)
-		.get(sha256Base64Url(runtimeTicket), new Date().toISOString()) as {
+		.get(sha256Base64Url(runtimeTicket)) as {
 		user_id: string;
+		expires_at: string;
+		idle_expires_at: string | null;
+		absolute_expires_at: string | null;
 	} | null;
 	if (!grant || storage.isAccountDisabled(grant.user_id)) return null;
+	const now = Date.now();
+	const idleExpiresAt =
+		grant.idle_expires_at ?? new Date(now + 30 * 60 * 1000).toISOString();
+	const absoluteExpiresAt =
+		grant.absolute_expires_at ??
+		new Date(now + 8 * 60 * 60 * 1000).toISOString();
+	if (
+		Date.parse(grant.expires_at) <= now ||
+		Date.parse(idleExpiresAt) <= now ||
+		Date.parse(absoluteExpiresAt) <= now
+	) {
+		storage.db
+			.query("DELETE FROM launcher_runtime_grants WHERE token_hash = ?")
+			.run(sha256Base64Url(runtimeTicket));
+		return null;
+	}
+	storage.db
+		.query(
+			"UPDATE launcher_runtime_grants SET idle_expires_at = ?, absolute_expires_at = COALESCE(absolute_expires_at, ?) WHERE token_hash = ?",
+		)
+		.run(
+			new Date(now + 30 * 60 * 1000).toISOString(),
+			absoluteExpiresAt,
+			sha256Base64Url(runtimeTicket),
+		);
 	const githubAccount = storage.db
 		.query(
 			"SELECT 1 FROM account WHERE userId = ? AND providerId = 'github' LIMIT 1",
@@ -243,11 +271,18 @@ export async function handleLauncherAuthRoute(
 		const expiresAt = new Date(
 			Date.now() + storage.config.desktopLaunchGrantTtlMs,
 		).toISOString();
+		const now = Date.now();
 		storage.db
 			.query(
-				"INSERT INTO launcher_runtime_grants (token_hash, user_id, expires_at) VALUES (?, ?, ?)",
+				"INSERT INTO launcher_runtime_grants (token_hash, user_id, expires_at, idle_expires_at, absolute_expires_at) VALUES (?, ?, ?, ?, ?)",
 			)
-			.run(sha256Base64Url(runtimeTicket), record.user_id, expiresAt);
+			.run(
+				sha256Base64Url(runtimeTicket),
+				record.user_id,
+				expiresAt,
+				new Date(now + 30 * 60 * 1000).toISOString(),
+				new Date(now + 8 * 60 * 60 * 1000).toISOString(),
+			);
 		return jsonResponse(
 			{ ok: true, runtimeTicket },
 			{ headers: { "Cache-Control": "no-store" } },

@@ -1,7 +1,7 @@
 import { ChevronDown, FileText, SettingsIcon, X } from "lucide-react";
 import advantagescopeLogo from "@/assets/advantagescope-logo.png";
+import bLineLogo from "@/assets/bline-field26-logo.png";
 import pathplannerLogo from "@/assets/pathplanner-logo.png";
-// import bLineLogo from "@/assets/bline-field26-logo.png"
 
 import { Button } from "@/components/ui/button";
 import type { WorkspaceTool } from "../SimPaneSwitcher";
@@ -53,6 +53,15 @@ export function ToolsMenu({ onSelectTool, onCloseTool }: ToolsMenuProps) {
 					/>
 					<span>PathPlanner</span>
 				</DropdownMenuItem>
+				<DropdownMenuItem onClick={() => onSelectTool("bline")}>
+					<img
+						src={bLineLogo}
+						alt=""
+						className="size-5 rounded-sm object-contain"
+						aria-hidden="true"
+					/>
+					<span>BLine</span>
+				</DropdownMenuItem>
 				<DropdownMenuItem onClick={() => onSelectTool("preview")}>
 					<FileText
 						className="size-5 text-muted-foreground"
@@ -60,15 +69,6 @@ export function ToolsMenu({ onSelectTool, onCloseTool }: ToolsMenuProps) {
 					/>
 					<span>Preview</span>
 				</DropdownMenuItem>
-				{/* <DropdownMenuItem onClick={() => onSelectTool("bline")}>
-            <img
-                src={bLineLogo}
-                alt=""
-                className="size-5 rounded-sm object-contain"
-                aria-hidden="true"
-            />
-            <span>BLine</span>
-        </DropdownMenuItem> */}
 				<DropdownMenuSeparator />
 				<DropdownMenuItem onClick={onCloseTool}>
 					<X className="size-4" aria-hidden="true" />

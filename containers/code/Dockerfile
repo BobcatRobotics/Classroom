@@ -182,9 +182,18 @@ RUN mkdir -p /opt/frc-gradle-cache /workspace \
 # so the primed Gradle cache is used directly at runtime. The OpMode starter
 # is built because it needs only WPILib artifacts; robot-starter is not primed
 # while its AdvantageKit vendordep has no release for the 2027.1 WPILib beta.
+# The BLine starter is primed second so its Commands v3 and BLine-Lib (JitPack)
+# artifacts are cached for offline builds.
 USER abc
 WORKDIR /workspace
 RUN cp -a /opt/frc-catalog/modules/opmode-starter /workspace/template \
+    && cd /workspace/template \
+    && chmod +x gradlew \
+    && GRADLE_USER_HOME=/opt/frc-gradle-cache ./gradlew --no-daemon --console=plain build \
+    && GRADLE_USER_HOME=/opt/frc-gradle-cache ./gradlew --no-daemon --stop \
+    && cd /workspace \
+    && rm -rf /workspace/template \
+    && cp -a /opt/frc-catalog/modules/bline-starter /workspace/template \
     && cd /workspace/template \
     && chmod +x gradlew \
     && GRADLE_USER_HOME=/opt/frc-gradle-cache ./gradlew --no-daemon --console=plain build \
