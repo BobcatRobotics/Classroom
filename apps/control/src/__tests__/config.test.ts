@@ -57,9 +57,9 @@ describe("containerNetwork (via loadControlConfig)", () => {
 });
 
 describe("desktop launch grant TTL", () => {
-	test("defaults to one hour", () => {
+	test("defaults to eight hours", () => {
 		expect(loadControlConfig({ adminEmails: [] }).desktopLaunchGrantTtlMs).toBe(
-			60 * 60 * 1000,
+			8 * 60 * 60 * 1000,
 		);
 	});
 
@@ -114,6 +114,32 @@ describe("local desktop identity", () => {
 		} finally {
 			if (original === undefined) delete Bun.env.CODERUNNER_LOCAL_IDENTITY;
 			else Bun.env.CODERUNNER_LOCAL_IDENTITY = original;
+		}
+	});
+});
+
+describe("problem report runtime metadata", () => {
+	test("reads the desktop launcher environment and handles a missing version", () => {
+		const desktop = Bun.env.CODERUNNER_DESKTOP;
+		const version = Bun.env.CODERUNNER_VERSION;
+		try {
+			Bun.env.CODERUNNER_DESKTOP = "1";
+			Bun.env.CODERUNNER_VERSION = " 2027.0.8 ";
+			expect(loadControlConfig({})).toMatchObject({
+				runtimeKind: "desktop",
+				runtimeVersion: "2027.0.8",
+			});
+			delete Bun.env.CODERUNNER_DESKTOP;
+			delete Bun.env.CODERUNNER_VERSION;
+			expect(loadControlConfig({})).toMatchObject({
+				runtimeKind: "browser",
+				runtimeVersion: null,
+			});
+		} finally {
+			if (desktop === undefined) delete Bun.env.CODERUNNER_DESKTOP;
+			else Bun.env.CODERUNNER_DESKTOP = desktop;
+			if (version === undefined) delete Bun.env.CODERUNNER_VERSION;
+			else Bun.env.CODERUNNER_VERSION = version;
 		}
 	});
 });

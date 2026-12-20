@@ -15,6 +15,7 @@ import {
 	lessonCatalogResponseSchema,
 	lessonCatalogSchema,
 	lessonLoadRequestSchema,
+	opModeSchema,
 	runClientMessageSchema,
 	runServerMessageSchema,
 	simRunCommandRequestSchema,
@@ -75,10 +76,33 @@ describe("simulation API schemas", () => {
 			enabled: false,
 			mode: "teleop",
 		});
+		expect(
+			driverStationPatchSchema.parse({
+				opMode: "900719925474099312345",
+			}),
+		).toEqual({
+			opMode: "900719925474099312345",
+		});
 		expect(driverStationPatchSchema.safeParse({}).success).toBe(false);
 		expect(
 			simRunCommandRequestSchema.safeParse({ action: "toggle" }).success,
 		).toBe(false);
+	});
+
+	test("parses OpMode records without reducing IDs to JavaScript numbers", () => {
+		expect(
+			opModeSchema.parse({
+				id: "900719925474099312345",
+				name: "Drive Straight",
+				group: "Drive",
+				description: "Drive forward",
+				robotMode: 1,
+			}),
+		).toMatchObject({
+			id: "900719925474099312345",
+			name: "Drive Straight",
+			robotMode: 1,
+		});
 	});
 
 	test("parses auto chooser payloads", () => {
@@ -134,6 +158,8 @@ describe("simulation API schemas", () => {
 					mode: "teleop",
 					eStopped: false,
 					alliance: "red1",
+					opMode: "",
+					opModes: [],
 				},
 				comms: { canEnable: true },
 				joysticks: {
@@ -339,6 +365,8 @@ describe("deployFilePathSchema", () => {
 			"src/main/deploy/pathplanner/autos/Two Piece (Left).auto",
 			"src/main/deploy/pathplanner/settings.json",
 			"src/main/deploy/choreo/Trajectory.traj",
+			"src/main/deploy/autos/config.json",
+			"src/main/deploy/autos/paths/start to score.json",
 		]) {
 			expect(deployFilePathSchema.safeParse(path).success).toBe(true);
 		}
@@ -391,6 +419,15 @@ describe("deployFilesSnapshotResponseSchema", () => {
 					content: "{}",
 				},
 			],
+		});
+		expect(parsed.success).toBe(true);
+	});
+
+	test("accepts a truncated flag", () => {
+		const parsed = deployFilesSnapshotResponseSchema.safeParse({
+			ok: true,
+			files: [],
+			truncated: true,
 		});
 		expect(parsed.success).toBe(true);
 	});

@@ -25,7 +25,10 @@ The submodule step pulls the pinned `vendor/AdvantageScope` checkout, which the
 telemetry build (`bun run build:ascope`) depends on. If you don't want to build
 AdvantageScope from source (it needs emscripten), run `bun run setup:demo` (or
 `bun run fetch:dist`) to download the prebuilt web shell, AdvantageScope, and
-PathPlanner assets into their local dist directories. PathPlanner is only ever
+PathPlanner assets into their local dist directories. The BLine editor is built
+from source with `bun run build:bline` (it needs only Node and the
+`vendor/BLine-Web` submodule, which `bun run build` runs for you); `fetch:dist`
+also downloads the release's prebuilt copy when one exists. PathPlanner is only ever
 downloaded — it is built by the separate `pathplanner-web` fork, so there is no
 local build. `fetch:dist` treats it as optional (a missing artifact leaves
 `/pathplanner/` serving a 503), while `bun run build` fetches it via
@@ -175,9 +178,16 @@ Desktop **Mark lesson completed** events are saved locally before sync and
 retried while the launcher is running. The central mentor report stores them as
 `desktop` source rows without a server workspace or run-job reference; these
 rows contain desktop-reported build/test results, not server-verified runs.
-Existing completion rows remain `browser` source rows, and repeated marks are
-kept as separate entries with the newest completion shown by the latest-only
-report filter.
+Completion state is persistent and keyed by student and module. A repeat mark,
+including a desktop sync retry or a mark from another workspace, returns the
+existing completion without adding another report row. Existing historical
+duplicate rows are retained; new completion marks do not create further ones.
+Completions are permanent and cannot currently be reset or revoked.
+Manual admin completions flow in the other direction: the desktop runtime
+retrieves them using its launch grant, stores them for the signed-in central
+user, and retries when the server is unavailable. They have no claimed test
+results and retain the server's completion time and optional student-visible
+reason.
 
 The packaged app defaults to `https://coderunner.wiredcats5885.ca`. Developers
 can override the central origin with `CODERUNNER_CENTRAL_URL` for staging or a
@@ -196,8 +206,9 @@ local Demo admin session and should not be used for normal student testing.
 The Electron launcher packages a web shell and local runtime built from the
 current checkout. The build inputs are:
 
-- `apps/launcher/package.json`, `main.cjs`, and `electron-builder.yml` for
-	the app version, desktop process, installer targets, and OS packaging settings.
+- `apps/launcher/package.json`, `main.cjs`, `application-menu.cjs`, and
+	`electron-builder.yml` for the app version, desktop process, installer
+	targets, and OS packaging settings.
 - `apps/launcher/scripts/local-runtime.ts`, bundled with its imported
 	`runtime/` and `apps/control` modules, plus the Bun executable copied from the
 	build host. The packaged app does not need Bun installed separately.
@@ -293,7 +304,7 @@ bun run dev:web
 ```
 
 This starts the Vite dev server on **port 5173** with hot module replacement.
-Vite proxies API, health, metrics, AdvantageScope, PathPlanner, admin, and
+Vite proxies API, health, metrics, AdvantageScope, PathPlanner, BLine, admin, and
 per-user (`/u/<id>/…`) traffic, including WebSocket upgrades, to the control
 plane at `http://localhost:4000`. The proxy config lives in `apps/web/vite.config.ts`, so
 front-end changes hot-reload at `http://localhost:5173` while every backend call

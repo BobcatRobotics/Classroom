@@ -81,7 +81,7 @@ test("a hostile report cannot reach the shell, its storage, or its cookies", asy
 	await page.getByRole("menuitem", { name: "Preview" }).click();
 	await page.getByTestId("preview-picker").click();
 	await page.getByPlaceholder("Search documents…").fill("hostile");
-	await page.getByRole("option").first().click();
+	await page.getByRole("listbox").getByRole("option").first().click();
 
 	const frame = page.frameLocator('[data-testid="preview-frame"]');
 	await expect(frame.locator("#result")).toHaveText("idle");

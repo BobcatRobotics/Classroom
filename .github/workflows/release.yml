@@ -175,6 +175,7 @@ jobs:
           platforms: linux/amd64
           build-args: |
             PATHPLANNER_DIST_TAG=${{ env.PATHPLANNER_DIST_TAG }}
+            CODERUNNER_VERSION=${{ needs.validate.outputs.tag }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ needs.validate.outputs.tag_sha }}
@@ -202,6 +203,7 @@ jobs:
           set -euo pipefail
           tar -czf web-dist.tar.gz -C dist-out/web-dist .
           tar -czf ascope-dist.tar.gz -C dist-out/ascope-dist .
+          tar -czf bline-dist.tar.gz -C dist-out/bline-dist .
 
       - name: Export digest
         run: |
@@ -230,6 +232,7 @@ jobs:
           path: |
             web-dist.tar.gz
             ascope-dist.tar.gz
+            bline-dist.tar.gz
           if-no-files-found: error
           retention-days: 1
 
@@ -269,6 +272,7 @@ jobs:
           platforms: linux/arm64
           build-args: |
             PATHPLANNER_DIST_TAG=${{ env.PATHPLANNER_DIST_TAG }}
+            CODERUNNER_VERSION=${{ needs.validate.outputs.tag }}
           build-contexts: |
             ascope-dist=${{ runner.temp }}/ascope-dist
           labels: |
@@ -376,4 +380,4 @@ jobs:
               --title "$TAG" \
               --notes "CodeRunner release $TAG"
           fi
-          gh release upload "$TAG" web-dist.tar.gz ascope-dist.tar.gz --clobber
+          gh release upload "$TAG" web-dist.tar.gz ascope-dist.tar.gz bline-dist.tar.gz --clobber

@@ -6,6 +6,7 @@ directories:
   buildResources: dist/icons
 files:
   - main.cjs
+  - application-menu.cjs
 extraResources:
   - from: dist/resources
     to: runtime

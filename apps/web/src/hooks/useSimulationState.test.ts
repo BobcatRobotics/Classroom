@@ -21,6 +21,8 @@ const VALID_STATUS = {
 		mode: "teleop",
 		eStopped: false,
 		alliance: "blue1",
+		opMode: "",
+		opModes: [],
 	},
 	comms: { canEnable: false },
 	joysticks: {

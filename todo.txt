@@ -1,0 +1,15 @@
+Things to do in coming release expected 2027.0.9
+1. Add RosterName in users table and use that name in lesson completion instead of username
+2. Once Kid marked lesson completed, maintain that status, seems like closing or changing something and restarting allowed to mark lesosn completed again but that is creating confusion between kids.
+   so seems like once we have lesson marked completed then we are good and we can keep lesson completed. may be we can add datetime when completed
+3. Allow keyboard shortcuts on in coderunner in Mac and windows
+4. if opening robot project, open Preview Tool by default so that instructions are visible upfront
+5. When logged out in local CodeRunner, it should clear the login/cached tokens
+   Basically we are planning to install coderunner on some team computers as backup so that multiple users can use it and jsut logout once done.
+   Currently the token is persisted for 14 days which is too much time window and then sliding make it never expire kind of
+   We need some cleanup and stict measures
+6. Create a menu to report problem
+   As of now, this is in plans to take backup of users project and logs/build reports etc and sync on server
+   Then create git issue?
+   But then it will be difficult to report problem for lesson vs coderunner tool
+   So may be Feedback? lesson problem, code runner problem or wish/improvements/suggestion?

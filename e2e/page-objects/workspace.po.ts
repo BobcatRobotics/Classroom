@@ -27,6 +27,15 @@ export class WorkspacePage {
 		return this.page.locator("iframe[data-pane='pathplanner']");
 	}
 
+	blineIframe() {
+		return this.page.frameLocator("iframe[data-pane='bline']");
+	}
+
+	/** The <iframe> element itself, for mounted/visible assertions. */
+	blineFrameElement() {
+		return this.page.locator("iframe[data-pane='bline']");
+	}
+
 	runButton() {
 		return this.page.getByTestId("run-button");
 	}

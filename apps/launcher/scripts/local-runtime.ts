@@ -173,6 +173,7 @@ async function authorizePackagedStart(): Promise<void> {
 	const centralIdentity = launcherIdentitySchema.parse(result.identity);
 	await configureCentralCatalog(Bun.env);
 	const localIdentity = localUserIdentitySchema.parse({
+		userId: centralIdentity.userId,
 		displayName: centralIdentity.displayName,
 		email: centralIdentity.email,
 		avatarUrl: centralIdentity.avatarUrl,

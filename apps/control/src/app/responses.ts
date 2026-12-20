@@ -3,6 +3,7 @@ import {
 	heartbeatRequestSchema,
 	type SessionResponse,
 } from "@frc-coderunner/contracts";
+import { touchSessionActivity } from "../auth/middleware";
 import { CapacityExceededError, type CodeContainerStatus } from "../containers";
 import type { WorkspaceRuntime } from "../runtime";
 import type { AppStorage, AuthContext } from "../storage";
@@ -31,12 +32,19 @@ export function notFound(): Response {
 
 export function sessionResponse(
 	auth: AuthContext,
-	options: { demo?: boolean; projectEmpty: boolean },
+	options: {
+		canEditRosterName: boolean;
+		demo?: boolean;
+		projectEmpty: boolean;
+		runtime: NonNullable<SessionResponse["runtime"]>;
+	},
 ): SessionResponse {
 	return {
 		user: {
 			id: auth.user.id,
-			displayName: auth.user.name,
+			displayName: auth.user.rosterName ?? auth.user.name,
+			rosterName: auth.user.rosterName,
+			canEditRosterName: options.canEditRosterName,
 			email: auth.user.email,
 			avatarUrl: auth.user.image,
 			slug: auth.workspace.slug,
@@ -49,6 +57,15 @@ export function sessionResponse(
 			currentModuleKind: auth.workspace.current_module_kind ?? null,
 			projectEmpty: options.projectEmpty,
 		},
+		runtime: options.runtime,
+		...(auth.session
+			? {
+					sessionPolicy: {
+						idleExpiresAt: auth.session.idleExpiresAt,
+						absoluteExpiresAt: auth.session.absoluteExpiresAt,
+					},
+				}
+			: {}),
 		...(options.demo ? { demo: true } : {}),
 	};
 }
@@ -92,6 +109,9 @@ export async function readHeartbeatRequest(
 	const input = text.trim() ? JSON.parse(text) : {};
 	const parsed = heartbeatRequestSchema.parse(input);
 	storage.touchContainerLeaseActivity(auth.workspace.id);
+	if (parsed.active) {
+		touchSessionActivity(storage, auth.session?.token ?? "");
+	}
 	return { ok: true, closing: parsed.closing ?? false };
 }
 

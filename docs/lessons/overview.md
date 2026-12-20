@@ -33,6 +33,23 @@ box with no configuration and no network access, which makes it useful for a
 first run, an offline classroom, or a demo. This is the default when you have not configured a
 remote catalog.
 
+The bundled modules are:
+
+| Module | What it is |
+| --- | --- |
+| Hello, World | A plain Java console program. |
+| Robot Starter | A WPILib and AdvantageKit command-based robot. |
+| OpMode Starter | A WPILib project with Autonomous, Teleop and Utility OpModes. |
+| BLine Paths | A simulated robot that follows paths drawn in the BLine editor. |
+
+BLine Paths pairs with the **BLine** tab: students draw paths there and the
+robot reads them from `src/main/deploy/autos/`. Its Gradle dependencies,
+including BLine-Lib from JitPack, are baked into the workspace image, so it
+builds offline like the other bundled modules. A remote catalog module that uses
+BLine-Lib needs the same `vendordeps/` file; note that WPILib 2027.1 requires
+`wpilibVersion` in a vendordep, so BLine-Lib's published `wpilibYear` file must
+be edited as the bundled module does.
+
 ### Remote catalog (your own lessons repo)
 
 Point CodeRunner at a public GitHub repository and it serves that repository's
@@ -80,18 +97,23 @@ students:
 Make sure students understand that lesson work is scratch work. If they want to
 keep something, they should copy it out or move to an imported team project.
 
-## The two bundled demo modules
+## The bundled demo modules
 
-The bundled catalog ships with two modules that exercise the main workflows:
+The bundled catalog ships with three modules that exercise the main workflows:
 
 - **Hello, World**: a bare-bones Java project to make sure everything works. 
   The student uses the editor's **Run** button; no robot simulation is involved.
 - **Robot Starter**: a minimal WPILib command-based robot project. The student
   can edit code, run a simulation, inspect telemetry, and open PathPlanner.
+  It uses AdvantageKit, which has no release for the WPILib 2027.1 beta yet, so
+  it does not build until AdvantageKit publishes one.
+- **OpMode Starter**: a minimal WPILib project built on `OpModeRobot`, with
+  Autonomous, Teleop, and Utility OpModes the student picks from the Driver
+  Station before enabling the robot.
 
 ![The bundled lesson catalog: Hello, World and Robot Starter modules](../../website/static/img/screenshots/lesson-catalog-modules.png)
 
-These two also illustrate the two lesson **kinds** (`plain-java` and `robot`)
+These modules also illustrate the two lesson **kinds** (`plain-java` and `robot`)
 that you will use when authoring your own modules. See
 [Authoring Lesson Modules](./authoring-modules.md) for the difference and how to
 build each one.

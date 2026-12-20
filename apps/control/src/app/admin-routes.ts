@@ -2,10 +2,13 @@ import { mkdir, readFile, rm, stat } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import type {
 	AdminActionResponse,
+	UserId,
 	WorkspaceId,
 } from "@frc-coderunner/contracts";
+import { manualLessonCompletionRequestSchema } from "@frc-coderunner/contracts";
 import { queryAuditLog, recordAuditEvent } from "../audit";
 import { requireAdmin } from "../auth/middleware";
+import type { CatalogSource } from "../catalog";
 import { getLogger } from "../logging";
 import type { RunManager } from "../runs";
 import type { WorkspaceRuntimeProvider } from "../runtime";
@@ -25,6 +28,7 @@ export type AdminRouteContext = {
 	storage: AppStorage;
 	runs: RunManager;
 	runtimeProvider: WorkspaceRuntimeProvider;
+	catalogSource: CatalogSource;
 };
 
 type LessonCompletionReportRow = {
@@ -34,19 +38,20 @@ type LessonCompletionReportRow = {
 	user_slug: string | null;
 	lesson_title: string;
 	completed_at: string;
-	build_succeeded: number;
-	test_passed: number;
-	tests_total: number;
-	tests_passed: number;
-	tests_failed: number;
-	tests_skipped: number;
+	build_succeeded: number | null;
+	test_passed: number | null;
+	tests_total: number | null;
+	tests_passed: number | null;
+	tests_failed: number | null;
+	tests_skipped: number | null;
 	run_job_id: string | null;
 	log_path: string | null;
-	source: "browser" | "desktop";
+	source: "browser" | "desktop" | "manual";
+	manual_reason: string | null;
 };
 
 const reportSortColumns: Record<string, string> = {
-	user_name: "u.name",
+	user_name: "COALESCE(NULLIF(TRIM(u.rosterName), ''), u.name)",
 	user_slug: "u.slug",
 	lesson_title: "c.lesson_title",
 	completed_at: "c.completed_at",
@@ -118,10 +123,12 @@ function lessonCompletionReportQuery(filters: {
 }
 
 const lessonCompletionReportSelect = `
-	SELECT c.student_id, u.name AS user_name, u.slug AS user_slug,
+	SELECT c.student_id,
+		COALESCE(NULLIF(TRIM(u.rosterName), ''), u.name) AS user_name,
+		u.slug AS user_slug,
 		c.lesson_title, c.completed_at, c.build_succeeded, c.test_passed,
 		c.tests_total, c.tests_passed, c.tests_failed, c.tests_skipped,
-		c.id AS completion_id, c.source, r.id AS run_job_id, r.log_path
+		c.id AS completion_id, c.source, c.manual_reason, r.id AS run_job_id, r.log_path
 	FROM lesson_completions c
 	JOIN user u ON u.id = c.student_id
 	LEFT JOIN run_jobs r ON r.id = c.run_job_id
@@ -132,7 +139,7 @@ export async function handleAdminRoute(
 	url: URL,
 	request: Request,
 ): Promise<Response> {
-	const { storage, runs, runtimeProvider } = ctx;
+	const { storage, runs, runtimeProvider, catalogSource } = ctx;
 	const adminResult = await requireAdmin(storage, request);
 	if (adminResult instanceof Response) {
 		return adminResult;
@@ -156,15 +163,94 @@ export async function handleAdminRoute(
 	}
 
 	if (
+		url.pathname === "/admin/lesson-completions/manual-options" &&
+		request.method === "GET"
+	) {
+		const { modules, error } = await catalogSource.getManifest();
+		if (error) return jsonResponse({ error }, { status: 503 });
+		const users = storage.db
+			.query(
+				`SELECT id, COALESCE(NULLIF(TRIM(rosterName), ''), name) AS name, slug
+				 FROM user ORDER BY name, slug`,
+			)
+			.all();
+		return jsonResponse({
+			ok: true,
+			users,
+			lessons: modules.map((module) => ({
+				module_id: module.id,
+				lesson_title: module.title,
+			})),
+		});
+	}
+
+	if (
+		url.pathname === "/admin/lesson-completions/manual" &&
+		request.method === "POST"
+	) {
+		let body: unknown;
+		try {
+			body = await request.json();
+		} catch {
+			return jsonResponse({ error: "Invalid JSON body." }, { status: 400 });
+		}
+		const parsed = manualLessonCompletionRequestSchema.safeParse(body);
+		if (!parsed.success) {
+			return jsonResponse(
+				{ error: "Invalid manual completion." },
+				{ status: 400 },
+			);
+		}
+		const { studentId, moduleId, reason } = parsed.data;
+		if (!storage.db.query("SELECT 1 FROM user WHERE id = ?").get(studentId)) {
+			return jsonResponse({ error: "Student not found." }, { status: 404 });
+		}
+		const { modules, error } = await catalogSource.getManifest();
+		if (error) return jsonResponse({ error }, { status: 503 });
+		const module = modules.find((item) => item.id === moduleId);
+		if (!module)
+			return jsonResponse({ error: "Lesson not found." }, { status: 404 });
+		const completion = storage.db.transaction(() => {
+			const created = storage.createManualLessonCompletion({
+				studentId: studentId as UserId,
+				moduleId,
+				lessonTitle: module.title,
+				reason: reason || null,
+			});
+			if (created) {
+				recordAuditEvent(storage, {
+					actor: auditActor(adminResult),
+					action: "lesson.complete-manually",
+					target: { kind: "user", id: studentId },
+					metadata: { moduleId, reason: created.manual_reason },
+				});
+			}
+			return created;
+		})();
+		if (!completion) {
+			return jsonResponse(
+				{ error: "This student has already completed this lesson." },
+				{ status: 409 },
+			);
+		}
+		return jsonResponse(
+			{ ok: true, completedAt: completion.completed_at },
+			{ status: 201 },
+		);
+	}
+
+	if (
 		url.pathname === "/admin/lesson-completions/options" &&
 		request.method === "GET"
 	) {
 		const users = storage.db
 			.query(
-				`SELECT DISTINCT u.id, u.name, u.slug
+				`SELECT DISTINCT u.id,
+					COALESCE(NULLIF(TRIM(u.rosterName), ''), u.name) AS name,
+					u.slug
 				 FROM lesson_completions c
 				 JOIN user u ON u.id = c.student_id
-				 ORDER BY u.name, u.slug`,
+				 ORDER BY COALESCE(NULLIF(TRIM(u.rosterName), ''), u.name), u.slug`,
 			)
 			.all();
 		const lessons = storage.db
@@ -228,6 +314,7 @@ export async function handleAdminRoute(
 				"tests_failed",
 				"tests_skipped",
 				"source",
+				"manual_reason",
 				"log_path",
 			];
 			const lines = [headers.map((header) => csvCell(header)).join(",")];
@@ -245,6 +332,7 @@ export async function handleAdminRoute(
 						row.tests_failed,
 						row.tests_skipped,
 						row.source,
+						row.manual_reason,
 						row.log_path && row.run_job_id
 							? `/admin/run-logs/${encodeURIComponent(row.run_job_id)}`
 							: null,
@@ -535,6 +623,8 @@ export async function handleAdminRoute(
 				`
         SELECT
           u.id, u.name, u.email, u.role, u.slug, u.createdAt, u.updatedAt,
+					u.rosterName,
+					COALESCE(NULLIF(TRIM(u.rosterName), ''), u.name) AS displayName,
 					u.disabledAt,
           w.id AS workspaceId, w.last_accessed_at AS lastSeenAt
         FROM user u
@@ -545,6 +635,8 @@ export async function handleAdminRoute(
 			.all() as Array<{
 			id: string;
 			name: string;
+			rosterName: string | null;
+			displayName: string;
 			email: string;
 			role: string | null;
 			slug: string | null;

@@ -113,6 +113,7 @@ async function prepare(): Promise<void> {
 		[join(root, "apps", "web", "dist"), "web"],
 		[join(desktopDir, "advantagescope"), "advantagescope"],
 		[join(desktopDir, "pathplanner"), "pathplanner"],
+		[join(desktopDir, "bline"), "bline"],
 		[join(root, "catalog"), "catalog"],
 		[join(root, "apps", "control", "migrations"), "migrations"],
 	];

@@ -16,6 +16,22 @@
 			"subdir": "modules/robot-starter",
 			"kind": "robot",
 			"order": 20
+		},
+		{
+			"id": "opmode-starter",
+			"title": "OpMode Starter",
+			"description": "A minimal WPILib project with Autonomous, Teleop, and Utility OpModes you pick from the Driver Station.",
+			"subdir": "modules/opmode-starter",
+			"kind": "robot",
+			"order": 30
+		},
+		{
+			"id": "bline-starter",
+			"title": "BLine Paths",
+			"description": "A simulated robot that follows autonomous paths you draw in the BLine editor and run with BLine-Lib.",
+			"subdir": "modules/bline-starter",
+			"kind": "robot",
+			"order": 40
 		}
 	]
 }

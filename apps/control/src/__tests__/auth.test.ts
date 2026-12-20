@@ -147,6 +147,57 @@ describe("session login and ownership", () => {
 			expect(workspaceCount.count).toBe(1);
 		});
 	});
+
+	test("idle and absolute session policy expires sessions without deleting project files", async () => {
+		await withApp(async (app) => {
+			const loginResponse = await login(app, "alice");
+			const cookie = cookieFrom(loginResponse);
+
+			const workspace = app.storage.db
+				.query("SELECT project_path FROM workspaces WHERE slug = 'alice'")
+				.get() as { project_path: string };
+			await writeFile(join(workspace.project_path, "keep.txt"), "saved");
+
+			const sessionResponse = await app.fetch(
+				new Request("http://localhost/u/alice/api/session", {
+					headers: { cookie },
+				}),
+			);
+			expect(sessionResponse.status).toBe(200);
+			const body = (await sessionResponse.json()) as {
+				sessionPolicy: {
+					idleExpiresAt: string;
+					absoluteExpiresAt: string;
+				};
+			};
+			expect(Date.parse(body.sessionPolicy.absoluteExpiresAt)).toBeGreaterThan(
+				Date.now(),
+			);
+
+			const sessionRow = app.storage.db
+				.query("SELECT token FROM session LIMIT 1")
+				.get() as { token: string };
+			app.storage.db
+				.query("UPDATE session_policy SET idle_expires_at = ? WHERE token = ?")
+				.run(new Date(Date.now() - 1000).toISOString(), sessionRow.token);
+
+			const expired = await app.fetch(
+				new Request("http://localhost/u/alice/api/session", {
+					headers: { cookie },
+				}),
+			);
+			expect(expired.status).toBe(401);
+			expect(
+				await readFile(join(workspace.project_path, "keep.txt"), "utf8"),
+			).toBe("saved");
+
+			expect(
+				app.storage.db
+					.query("SELECT 1 FROM session_policy WHERE token = ?")
+					.get(sessionRow.token),
+			).toBeNull();
+		});
+	});
 });
 
 describe("workspace creation concurrency", () => {
@@ -414,6 +465,7 @@ describe("launcher authorization handoff", () => {
 				const user = app.storage.db
 					.query("SELECT id FROM user WHERE email = ?")
 					.get("alice@test.local") as { id: string };
+				app.storage.setRosterName(user.id, "Alice Student");
 				const now = new Date().toISOString();
 				app.storage.db
 					.query(
@@ -508,7 +560,7 @@ describe("launcher authorization handoff", () => {
 					ok: true,
 					identity: {
 						userId: user.id,
-						displayName: "alice",
+						displayName: "Alice Student",
 						email: "alice@test.local",
 						role: "student",
 					},

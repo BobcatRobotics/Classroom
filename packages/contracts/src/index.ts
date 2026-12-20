@@ -22,6 +22,13 @@ export const displayNameSchema = z
 	.min(1, "Display name is required.")
 	.max(80, "Display name must be 80 characters or fewer.");
 
+export const rosterNameRequestSchema = z.object({
+	rosterName: z
+		.string()
+		.max(80, "Roster name must be 80 characters or fewer.")
+		.transform((value) => value.trim() || null),
+});
+
 export const launcherIdentitySchema = z.object({
 	userId: userIdSchema,
 	displayName: displayNameSchema,
@@ -63,11 +70,35 @@ export type DesktopLessonCompletionSync = z.infer<
 	typeof desktopLessonCompletionSyncSchema
 >;
 
+export const manualLessonCompletionSchema = z.object({
+	id: z.string().regex(/^completion_[a-f0-9]{32}$/u),
+	moduleId: z.string().min(1),
+	lessonTitle: z.string().min(1),
+	completedAt: z.string().datetime(),
+	reason: z.string().max(1000).nullable(),
+});
+export type ManualLessonCompletion = z.infer<
+	typeof manualLessonCompletionSchema
+>;
+
+export const manualLessonCompletionSyncResponseSchema = z.object({
+	ok: z.literal(true),
+	userId: userIdSchema,
+	completions: z.array(manualLessonCompletionSchema),
+});
+
+export const manualLessonCompletionRequestSchema = z.object({
+	studentId: userIdSchema,
+	moduleId: z.string().min(1),
+	reason: z.string().trim().max(1000).optional(),
+});
+
 export const localUserIdentitySchema = z.object({
 	displayName: displayNameSchema,
 	email: z.string().email(),
 	avatarUrl: z.string().url().nullable(),
 	role: z.enum(["student", "admin"]),
+	userId: userIdSchema.optional(),
 });
 
 export const workspaceRouteSchema = z.object({
@@ -90,6 +121,7 @@ export type LocalUserIdentity = z.infer<typeof localUserIdentitySchema>;
 
 export const heartbeatRequestSchema = z.object({
 	closing: z.boolean().optional(),
+	active: z.boolean().optional(),
 });
 
 export const lessonModuleKindSchema = z.enum(["plain-java", "robot"]);
@@ -98,6 +130,8 @@ export const sessionResponseSchema = z.object({
 	user: z.object({
 		id: userIdSchema,
 		displayName: z.string(),
+		rosterName: z.string().nullable(),
+		canEditRosterName: z.boolean(),
 		email: z.string(),
 		avatarUrl: z.string().url().nullable(),
 		slug: workspaceSlugSchema,
@@ -110,6 +144,18 @@ export const sessionResponseSchema = z.object({
 		currentModuleKind: lessonModuleKindSchema.nullable(),
 		projectEmpty: z.boolean(),
 	}),
+	runtime: z
+		.object({
+			kind: z.enum(["browser", "desktop"]),
+			version: z.string().nullable(),
+		})
+		.optional(),
+	sessionPolicy: z
+		.object({
+			idleExpiresAt: z.string().datetime(),
+			absoluteExpiresAt: z.string().datetime(),
+		})
+		.optional(),
 	demo: z.boolean().optional(),
 });
 
@@ -201,6 +247,13 @@ export const allianceStationSchema = z.enum([
 	"blue2",
 	"blue3",
 ]);
+export const opModeSchema = z.object({
+	id: z.string().regex(/^(0|[1-9][0-9]*)$/),
+	name: z.string(),
+	group: z.string(),
+	description: z.string(),
+	robotMode: z.number().int().min(0).max(3),
+});
 export const bridgeConnectionSchema = z.enum([
 	"connected",
 	"reconnecting",
@@ -217,6 +270,10 @@ export const driverStationPatchSchema = z
 		mode: dsModeSchema.optional(),
 		eStopped: z.boolean().optional(),
 		alliance: allianceStationSchema.optional(),
+		opMode: z
+			.string()
+			.regex(/^(?:$|0|[1-9][0-9]*)$/)
+			.optional(),
 	})
 	.refine((value) => Object.keys(value).length > 0, {
 		message: "At least one Driver Station field is required.",
@@ -273,6 +330,8 @@ export const simStatusResponseSchema = z.object({
 		mode: dsModeSchema,
 		eStopped: z.boolean(),
 		alliance: allianceStationSchema,
+		opMode: z.string(),
+		opModes: z.array(opModeSchema),
 	}),
 	comms: z.object({
 		canEnable: z.boolean(),
@@ -342,6 +401,7 @@ export type SimRunStatus = z.infer<typeof simRunStatusSchema>;
 export type SimRunCommand = z.infer<typeof simRunCommandSchema>;
 export type DsMode = z.infer<typeof dsModeSchema>;
 export type AllianceStation = z.infer<typeof allianceStationSchema>;
+export type OpMode = z.infer<typeof opModeSchema>;
 export type BridgeConnection = z.infer<typeof bridgeConnectionSchema>;
 export type SimRunCommandRequest = z.infer<typeof simRunCommandRequestSchema>;
 export type DriverStationPatch = z.infer<typeof driverStationPatchSchema>;
@@ -484,6 +544,15 @@ export const lessonCompletionStatusResponseSchema = z.object({
 	ok: z.literal(true),
 	eligible: z.boolean(),
 	reason: z.string().nullable(),
+	completion: z
+		.object({
+			id: z.string().min(1),
+			completedAt: z.string(),
+			moduleId: z.string().min(1),
+			source: z.enum(["browser", "desktop", "manual"]).optional(),
+			reason: z.string().nullable().optional(),
+		})
+		.nullable(),
 	run: z
 		.object({
 			id: z.string().min(1),
@@ -501,6 +570,8 @@ export const lessonCompletionResponseSchema = z.object({
 		id: z.string().min(1),
 		completedAt: z.string(),
 		moduleId: z.string().min(1),
+		source: z.enum(["browser", "desktop", "manual"]).optional(),
+		reason: z.string().nullable().optional(),
 	}),
 });
 
@@ -513,14 +584,36 @@ export type LessonCompletionResponse = z.infer<
 
 // --- Deploy files (PathPlanner) schemas ---
 
-/** Only files under this project-relative root may be written or deleted. */
+/** PathPlanner's deploy directory. */
 export const DEPLOY_FILES_WRITE_ROOT = "src/main/deploy/pathplanner";
 
-/** Roots included in the snapshot; choreo is read-only in the GUI. */
+/** BLine's autos directory (`config.json`, `project.json`, `paths/*.json`). */
+export const DEPLOY_FILES_BLINE_ROOT = "src/main/deploy/autos";
+
+/** Only files under these project-relative roots may be written or deleted. */
+export const DEPLOY_FILES_WRITE_ROOTS = [
+	DEPLOY_FILES_WRITE_ROOT,
+	DEPLOY_FILES_BLINE_ROOT,
+] as const;
+
+/**
+ * Roots included in the default snapshot (PathPlanner's); choreo is read-only
+ * in the GUI. The BLine root is deliberately not here: the PathPlanner client
+ * hydrates from this response, so it only sees what it owns.
+ */
 export const DEPLOY_FILES_READ_ROOTS = [
 	DEPLOY_FILES_WRITE_ROOT,
 	"src/main/deploy/choreo",
 ] as const;
+
+/** Roots a client may request on their own with `snapshot?root=<root>`. */
+export const DEPLOY_FILES_SNAPSHOT_ROOTS = [
+	...DEPLOY_FILES_READ_ROOTS,
+	DEPLOY_FILES_BLINE_ROOT,
+] as const;
+
+export type DeployFilesSnapshotRoot =
+	(typeof DEPLOY_FILES_SNAPSHOT_ROOTS)[number];
 
 // Deny-list rather than allow-list: PathPlanner lets students name paths and
 // autos freely (apostrophes, "#", "+", non-ASCII letters, ...), so the
@@ -574,6 +667,8 @@ export const deployFileSchema = z.object({
 export const deployFilesSnapshotResponseSchema = z.object({
 	ok: z.literal(true),
 	files: z.array(deployFileSchema),
+	/** Set when an aggregate cap cut the listing short; the file list is partial. */
+	truncated: z.boolean().optional(),
 });
 
 export const deployFilesWriteResponseSchema = z.object({

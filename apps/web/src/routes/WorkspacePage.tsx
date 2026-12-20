@@ -1,6 +1,7 @@
 import { LoaderPinwheel } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
+import { BLinePane } from "@/components/BLinePane";
 import { DemoBanner } from "@/components/DemoBanner";
 import { DriverStation } from "@/components/DriverStation";
 import { EditorPane } from "@/components/EditorPane";
@@ -71,7 +72,7 @@ export function WorkspacePage() {
 	const completion = useLessonCompletion(
 		workspaceSlug,
 		currentModule,
-		currentModuleKind === "robot",
+		currentModule !== null,
 		simulation.status?.run ?? null,
 		reloadNonce,
 	);
@@ -107,6 +108,12 @@ export function WorkspacePage() {
 			setActiveTool(null);
 		}
 	}, [isConsoleModule]);
+
+	useEffect(() => {
+		if (sessionState.status === "ready" && !isConsoleModule && !projectEmpty) {
+			setActiveTool("preview");
+		}
+	}, [isConsoleModule, projectEmpty, sessionState.status]);
 
 	// Bridge: when a gamepad frame arrives, ship the WPILib-mapped state to
 	// the channel. pushState handles its own throttle / heartbeat / diffing,
@@ -210,6 +217,7 @@ export function WorkspacePage() {
 
 	const onSwapComplete = useCallback(() => {
 		setEditorLoaded(false);
+		setActiveTool("preview");
 		setReloadNonce((n) => n + 1);
 	}, []);
 
@@ -217,6 +225,13 @@ export function WorkspacePage() {
 		sessionState.status === "ready"
 			? sessionState.session.user.displayName
 			: "Loading";
+	const rosterName =
+		sessionState.status === "ready"
+			? sessionState.session.user.rosterName
+			: null;
+	const canEditRosterName =
+		sessionState.status === "ready" &&
+		sessionState.session.user.canEditRosterName;
 	const email =
 		sessionState.status === "ready" ? sessionState.session.user.email : "";
 	const avatarUrl =
@@ -243,19 +258,36 @@ export function WorkspacePage() {
 		<div className="relative flex h-screen flex-col gap-0 bg-background">
 			{isDemo && <DemoBanner />}
 			<Topbar
+				workspaceSlug={workspaceSlug}
 				displayName={displayName}
+				rosterName={rosterName}
+				canEditRosterName={canEditRosterName}
 				email={email}
 				avatarUrl={avatarUrl}
 				isAdmin={isAdmin}
+				localLogout={isDemo}
+				runtime={
+					sessionState.status === "ready"
+						? sessionState.session.runtime
+						: undefined
+				}
+				currentModule={currentModule}
 				onSwitchProject={() => setSwitchOpen(true)}
 				onSelectTool={onSelectTool}
 				onCloseTool={onCloseTool}
+				onRosterNameSaved={() => setReloadNonce((n) => n + 1)}
 				showTools={!isConsoleModule}
 				completion={
-					currentModuleKind === "robot"
+					currentModuleKind === "robot" || completion.completed
 						? {
 								eligible: completion.eligible,
 								completed: completion.completed,
+								completedAt: completion.status?.completion?.completedAt ?? null,
+								manualReason:
+									completion.status?.completion?.source === "manual"
+										? (completion.status.completion.reason ?? null)
+										: null,
+								manual: completion.status?.completion?.source === "manual",
 								loading: completion.loading,
 								marking: completion.marking,
 								message:
@@ -286,7 +318,7 @@ export function WorkspacePage() {
 						pathplanner={
 							<PathPlannerPane key={reloadNonce} workspaceSlug={simSlug} />
 						}
-						bline={null} // TODO: When bline is ready
+						bline={<BLinePane key={reloadNonce} workspaceSlug={simSlug} />}
 						preview={
 							<PreviewPane
 								workspaceSlug={workspaceSlug}

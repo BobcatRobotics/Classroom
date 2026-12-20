@@ -78,6 +78,8 @@ describe("demo mode", () => {
 					user: {
 						id: string;
 						displayName: string;
+						rosterName: string | null;
+						canEditRosterName: boolean;
 						email: string;
 						avatarUrl: string | null;
 						slug: string;
@@ -88,6 +90,8 @@ describe("demo mode", () => {
 				expect(body.user).toEqual({
 					id: DEMO_USER_ID,
 					displayName: "Student Example",
+					rosterName: null,
+					canEditRosterName: false,
 					email: "student@example.test",
 					avatarUrl: null,
 					slug: DEMO_SLUG,

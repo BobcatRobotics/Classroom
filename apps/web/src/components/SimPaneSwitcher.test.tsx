@@ -48,4 +48,29 @@ describe("SimPaneSwitcher", () => {
 		expect(screen.queryByText("bline-pane")).toBeNull();
 		expect(screen.queryByText("preview-pane")).toBeNull();
 	});
+
+	test("keeps BLine mounted but hidden once opened, so its unsaved edits survive tab switches", () => {
+		const { rerender } = renderPanels("bline");
+		const slot = screen.getByText("bline-pane").parentElement as HTMLElement;
+		expect(slot.className).not.toContain("hidden");
+
+		rerender(
+			<SimPanePanels
+				activeTool="scope"
+				scope={panes.scope}
+				pathplanner={panes.pathplanner}
+				bline={panes.bline}
+				preview={panes.preview}
+			/>,
+		);
+
+		expect(screen.getByText("scope-pane")).toBeTruthy();
+		expect(screen.getByText("bline-pane").parentElement).toBe(slot);
+		expect(slot.className).toContain("hidden");
+	});
+
+	test("does not mount BLine until it is first opened", () => {
+		renderPanels("scope");
+		expect(screen.queryByText("bline-pane")).toBeNull();
+	});
 });

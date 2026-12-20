@@ -12,6 +12,65 @@ import { getDemoSession } from "./demo";
 
 const log = getLogger("auth");
 
+export const SESSION_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
+export const SESSION_ABSOLUTE_TIMEOUT_MS = 8 * 60 * 60 * 1000;
+
+export type SessionPolicy = {
+	idleExpiresAt: string;
+	absoluteExpiresAt: string;
+};
+
+function sessionPolicyForToken(
+	storage: AppStorage,
+	token: string,
+): SessionPolicy | null {
+	const now = Date.now();
+	let policy = storage.db
+		.query(
+			"SELECT idle_expires_at, absolute_expires_at FROM session_policy WHERE token = ?",
+		)
+		.get(token) as {
+		idle_expires_at: string;
+		absolute_expires_at: string;
+	} | null;
+	if (!policy) {
+		const idleExpiresAt = new Date(now + SESSION_IDLE_TIMEOUT_MS).toISOString();
+		const absoluteExpiresAt = new Date(
+			now + SESSION_ABSOLUTE_TIMEOUT_MS,
+		).toISOString();
+		storage.db
+			.query(
+				"INSERT INTO session_policy (token, idle_expires_at, absolute_expires_at) VALUES (?, ?, ?)",
+			)
+			.run(token, idleExpiresAt, absoluteExpiresAt);
+		policy = {
+			idle_expires_at: idleExpiresAt,
+			absolute_expires_at: absoluteExpiresAt,
+		};
+	}
+	const result = {
+		idleExpiresAt: policy.idle_expires_at,
+		absoluteExpiresAt: policy.absolute_expires_at,
+	};
+	if (
+		Date.parse(result.idleExpiresAt) <= now ||
+		Date.parse(result.absoluteExpiresAt) <= now
+	) {
+		storage.db.query("DELETE FROM session_policy WHERE token = ?").run(token);
+		return null;
+	}
+	return result;
+}
+
+export function touchSessionActivity(storage: AppStorage, token: string): void {
+	const idleExpiresAt = new Date(
+		Date.now() + SESSION_IDLE_TIMEOUT_MS,
+	).toISOString();
+	storage.db
+		.query("UPDATE session_policy SET idle_expires_at = ? WHERE token = ?")
+		.run(idleExpiresAt, token);
+}
+
 /** Resolve a Better Auth session from the incoming request. Returns null if no valid session. */
 export async function getSessionFromRequest(
 	storage: AppStorage,
@@ -26,6 +85,7 @@ export async function getSessionFromRequest(
 		slug: string;
 	};
 	session: { token: string };
+	policy?: SessionPolicy;
 } | null> {
 	if (storage.config.demo || storage.config.localIdentity) {
 		return getDemoSession(storage.config.localIdentity);
@@ -36,6 +96,15 @@ export async function getSessionFromRequest(
 		});
 		if (!session) {
 			log.trace("getSession: no session");
+			return null;
+		}
+
+		const policy = sessionPolicyForToken(storage, session.session.token);
+		if (!policy) {
+			await storage.auth.api.signOut({
+				headers: request.headers,
+			});
+			log.warn("session expired", { reason: "idle-or-absolute" });
 			return null;
 		}
 
@@ -62,6 +131,7 @@ export async function getSessionFromRequest(
 				slug: (user.slug as string) ?? "",
 			},
 			session: { token: session.session.token },
+			policy,
 		};
 	} catch (err) {
 		log.warn("getSession threw", {
@@ -86,6 +156,7 @@ export async function requireSession(
 				slug: string;
 			};
 			session: { token: string };
+			policy?: SessionPolicy;
 	  }
 	| Response
 > {
@@ -122,8 +193,19 @@ export async function requireWorkspaceOwnership(
 	storage.touchWorkspace(workspace.id);
 
 	return {
-		user: session.user,
+		user: {
+			...session.user,
+			rosterName: storage.getRosterName(session.user.id),
+		},
 		workspace,
+		...(session.policy
+			? {
+					session: {
+						token: session.session.token,
+						...session.policy,
+					},
+				}
+			: {}),
 	};
 }
 

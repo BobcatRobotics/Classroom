@@ -31,10 +31,12 @@ catalog/                       Bundled (zero-config) lesson catalog: modules.jso
 lessons-repo-root/             Staging for the standalone remote lessons repo (will move out of this repo); not used by the app build
 scripts/                       TypeScript utility scripts run by Bun
 patches/advantagescope/        Source-level AS Lite patches
+patches/bline/                 Source-level BLine-Web patches (CodeRunner shell + storage adapter)
 docs/                          Site content (Docusaurus pages) + decision logs (docs/decisions/)
 website/                       Docusaurus site config; docs/ is the content source
 dashboards/                    Pre-built Grafana ops dashboard JSON (import into Grafana Cloud)
 vendor/AdvantageScope/         Pinned upstream submodule
+vendor/BLine-Web/              Pinned upstream BLine path-editor submodule (v1.0.0)
 e2e/                           Playwright E2E tests (specs/ and fixtures/)
 data/                          Runtime data, gitignored
 ```
@@ -126,6 +128,7 @@ arch-independent). See `docs/decisions/035-multi-arch-images-and-workflow-split.
 - Do not use query-param user identity in production routes.
 - Do not expose per-user editor or NT4 ports directly to the browser.
 - Keep AS Lite patches source-level and repeatable.
+- Keep BLine-Web changes in `patches/bline/` (never commit edits inside `vendor/BLine-Web`); `bun run apply:bline-patches` applies them and `bun run build:bline` builds `dist/bline`.
 - Do not re-verify upstream extension-owned behavior unless editor or extension versions changed. Decisions 011 and 036 record the editor-specific evidence.
 - Keep metrics instrumentation backend-agnostic. The control plane only speaks Prometheus exposition at `/metrics`; deploy-specific shipping (Alloy → Grafana Cloud, or whatever replaces it) lives outside `apps/control/`. Decision 023 is the record.
 - Run `bun run check:fix` before finalizing any code change. It applies Biome's safe lint fixes, formatting, and import organization in one pass. `bun run verify` gates on `biome ci` so unfixed issues will fail CI.
@@ -134,8 +137,9 @@ arch-independent). See `docs/decisions/035-multi-arch-images-and-workflow-split.
 ## Key References
 
 - `docs/` + `website/` — docs site content and Docusaurus config; published at `https://mathewdunne.github.io/CodeRunner/`; run `bun run docs:dev` to browse locally, `bun run docs:build` to build.
-- `docs/decisions/` — all architecture decision logs (011–041 active; 001–010 archived under `docs/decisions/archive/`).
-- Pinned AdvantageScope submodule: `vendor/AdvantageScope` at tag `v26.0.2`.
+- `docs/decisions/` — all architecture decision logs (011–045 active; 001–010 archived under `docs/decisions/archive/`).
+- Pinned AdvantageScope submodule: `vendor/AdvantageScope` at tag `v27.0.0-beta-1`.
+- Pinned BLine-Web submodule: `vendor/BLine-Web` at tag `v1.0.0`; patches in `patches/bline/`, decision `docs/decisions/044-bline-path-editor.md`.
 
 ## Commands
 
@@ -145,6 +149,7 @@ arch-independent). See `docs/decisions/035-multi-arch-images-and-workflow-split.
 - Lint + format check only (no writes): `bun run check`
 - Lint only: `bun run lint` (use `lint:fix` to apply safe fixes)
 - Format only: `bun run format`
+- Build the BLine editor: `bun run build:bline` (apply patches only: `bun run apply:bline-patches`)
 - Run Bun tests: `bun run test`
 - Run frontend tests (Vitest): `bun run test:web`
 - Run E2E tests (Playwright, mocked tier): `bun run e2e`

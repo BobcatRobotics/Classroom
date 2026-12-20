@@ -1,0 +1,160 @@
+diff --git a/src/env/capabilities.ts b/src/env/capabilities.ts
+index a397b60..2c2a632 100644
+--- a/src/env/capabilities.ts
++++ b/src/env/capabilities.ts
+@@ -1,9 +1,11 @@
+ import { isTauri } from "@tauri-apps/api/core";
+ 
+-export type ShellKind = "browser-web" | "tauri";
++export type ShellKind = "browser-web" | "tauri" | "coderunner";
+ 
+ export interface EnvironmentCapabilities {
+   shell: ShellKind;
++  /** Set only for the `coderunner` shell: the CodeRunner workspace to edit. */
++  workspaceSlug?: string;
+ }
+ 
+ export const browserWebCapabilities: EnvironmentCapabilities = {
+@@ -14,6 +16,27 @@ export const tauriCapabilities: EnvironmentCapabilities = {
+   shell: "tauri",
+ };
+ 
+-export function detectEnvironmentCapabilities(): EnvironmentCapabilities {
+-  return isTauri() ? tauriCapabilities : browserWebCapabilities;
++export function coderunnerCapabilities(
++  workspaceSlug: string,
++): EnvironmentCapabilities {
++  return { shell: "coderunner", workspaceSlug };
++}
++
++/**
++ * CodeRunner embeds the editor in an iframe at `/bline/?ws=<slug>`. The slug
++ * only addresses the deploy-files API; the session cookie does the authorizing.
++ */
++export function readCodeRunnerWorkspace(search: string): string | null {
++  const slug = new URLSearchParams(search).get("ws");
++  return slug && slug.length <= 128 ? slug : null;
++}
++
++export function detectEnvironmentCapabilities(
++  search = typeof location === "undefined" ? "" : location.search,
++): EnvironmentCapabilities {
++  if (isTauri()) {
++    return tauriCapabilities;
++  }
++  const slug = readCodeRunnerWorkspace(search);
++  return slug ? coderunnerCapabilities(slug) : browserWebCapabilities;
+ }
+diff --git a/src/platform/fileExport.ts b/src/platform/fileExport.ts
+index 8bd5554..ebbd20a 100644
+--- a/src/platform/fileExport.ts
++++ b/src/platform/fileExport.ts
+@@ -1,4 +1,4 @@
+-import { invoke } from "@tauri-apps/api/core";
++import { invoke, isTauri } from "@tauri-apps/api/core";
+ 
+ export type FileExportInvoke = (
+   command: string,
+@@ -37,7 +37,8 @@ export async function saveBlobAs(
+   fileName: string,
+   options: SaveBlobAsOptions,
+ ): Promise<boolean> {
+-  if (options.useNativeSaveDialog) {
++  // The CodeRunner shell saves to files but has no native dialog: it downloads.
++  if (options.useNativeSaveDialog && (options.nativeInvoke || isTauri())) {
+     const nativeInvoke = options.nativeInvoke ?? invoke;
+     return (await nativeInvoke("storage_write_text_file_dialog", {
+       contents: await blob.text(),
+diff --git a/src/platform/projectIo/index.ts b/src/platform/projectIo/index.ts
+index 92cdca9..6e692f5 100644
+--- a/src/platform/projectIo/index.ts
++++ b/src/platform/projectIo/index.ts
+@@ -6,6 +6,10 @@ import {
+   type StorageAdapter,
+   type TauriStorageOptions,
+ } from "../../storage";
++import {
++  CodeRunnerStorage,
++  createCodeRunnerProjectIoCapabilities,
++} from "../../storage/coderunner";
+ import {
+   StorageProjectIoService,
+   createBrowserProjectIoCapabilities,
+@@ -24,6 +28,15 @@ export function createProjectIoService(
+   options: CreateProjectIoServiceOptions = {},
+ ): ProjectIoService {
+   const desktop = environment.shell === "tauri";
++  if (environment.shell === "coderunner" && !options.storage) {
++    if (!environment.workspaceSlug) {
++      throw new Error("The CodeRunner shell needs a workspace slug.");
++    }
++    return new StorageProjectIoService(
++      new CodeRunnerStorage({ workspaceSlug: environment.workspaceSlug }),
++      createCodeRunnerProjectIoCapabilities(),
++    );
++  }
+   if (options.storage) {
+     return new StorageProjectIoService(
+       options.storage,
+diff --git a/src/ui/app/BugReportButton.tsx b/src/ui/app/BugReportButton.tsx
+index 12746ec..d97d039 100644
+--- a/src/ui/app/BugReportButton.tsx
++++ b/src/ui/app/BugReportButton.tsx
+@@ -9,6 +9,10 @@ import {
+ export function BugReportButton() {
+   const [failed, setFailed] = useState(false);
+   const { shell } = detectEnvironmentCapabilities();
++  if (shell === "coderunner") {
++    // Reports would go to the upstream project, which cannot see CodeRunner.
++    return null;
++  }
+   const url = createBugReportUrl({
+     ...__BLINE_BUILD__,
+     shell,
+diff --git a/src/ui/app/useProjectLifecycle.ts b/src/ui/app/useProjectLifecycle.ts
+index 4eb42e1..9608e8b 100644
+--- a/src/ui/app/useProjectLifecycle.ts
++++ b/src/ui/app/useProjectLifecycle.ts
+@@ -338,7 +338,7 @@ export function useProjectLifecycle({
+       });
+     };
+ 
+-    if (environmentCapabilities.shell === "browser-web") {
++    if (environmentCapabilities.shell !== "tauri") {
+       return installBrowserProjectUnloadHandler(window, {
+         prepareClose: prepareProjectClose,
+         checkpoint,
+diff --git a/src/userData/index.ts b/src/userData/index.ts
+index 72f7143..6d2a63a 100644
+--- a/src/userData/index.ts
++++ b/src/userData/index.ts
+@@ -68,11 +68,16 @@ export async function initializeUserData(
+     clock?: () => Date;
+   } = {},
+ ): Promise<UserData> {
+-  const legacyStorage =
+-    options.browserStorage ??
+-    (typeof window === "undefined" ? undefined : window.localStorage);
+-  const adapter =
+-    capabilities.shell === "tauri"
++  // CodeRunner hosts many students on one origin, so browser storage would
++  // leak preferences between them. User data lives in memory for the session.
++  const embedded = capabilities.shell === "coderunner";
++  const legacyStorage = embedded
++    ? undefined
++    : (options.browserStorage ??
++      (typeof window === "undefined" ? undefined : window.localStorage));
++  const adapter = embedded
++    ? new MemoryUserDataAdapter()
++    : capabilities.shell === "tauri"
+       ? new TauriUserDataAdapter(options.tauriInvoke)
+       : new BrowserUserDataAdapter({
+           ...(options.browserStorage === undefined
+@@ -82,6 +87,7 @@ export async function initializeUserData(
+         });
+   runtimeUserData = new UserDataService(adapter, {
+     legacyStorage,
++    ...(embedded ? { assumeEmptyDurableSource: true } : {}),
+     idFactory: options.idFactory,
+     clock: options.clock,
+   });

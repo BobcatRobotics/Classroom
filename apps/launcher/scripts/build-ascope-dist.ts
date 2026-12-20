@@ -5,7 +5,8 @@ import { fetchPathPlannerDist } from "../../../scripts/fetch-pathplanner-dist";
 const launcherDir = resolve(import.meta.dir, "..");
 const repoRoot = resolve(launcherDir, "../..");
 const distDir = resolve(launcherDir, "dist", "advantagescope");
-const DEFAULT_ASCOPE_RELEASE_TAG = "v27.0.0-alpha-6";
+const blineDistDir = resolve(launcherDir, "dist", "bline");
+const DEFAULT_ASCOPE_RELEASE_TAG = "v27.0.0-beta-1";
 
 export function assertAscopeReleaseTag(
 	version: string,
@@ -38,8 +39,12 @@ async function checkAscopeSourceVersion(): Promise<void> {
 	console.log(`Using AdvantageScope source v${manifest.version}`);
 }
 
-async function build(): Promise<void> {
-	await checkAscopeSourceVersion();
+async function exportDockerTarget(
+	target: string,
+	destination: string,
+	label: string,
+	buildArgs: string[] = [],
+): Promise<void> {
 	const docker = Bun.env.FRC_DOCKER_PATH?.trim() || "docker";
 	const args = [
 		"buildx",
@@ -49,17 +54,16 @@ async function build(): Promise<void> {
 		"--file",
 		"containers/control/Dockerfile",
 		"--target",
-		"ascope-dist",
+		target,
 		"--output",
-		`type=local,dest=${distDir}`,
+		`type=local,dest=${destination}`,
+		...buildArgs,
+		".",
 	];
-	const releaseTag = Bun.env.ASCOPE_RELEASE_TAG?.trim();
-	if (releaseTag) args.push("--build-arg", `ASCOPE_RELEASE_TAG=${releaseTag}`);
-	args.push(".");
 
-	await rm(distDir, { recursive: true, force: true });
-	await mkdir(dirname(distDir), { recursive: true });
-	console.log(`Exporting AdvantageScope Lite to ${distDir}`);
+	await rm(destination, { recursive: true, force: true });
+	await mkdir(dirname(destination), { recursive: true });
+	console.log(`Exporting ${label} to ${destination}`);
 	const subprocess = Bun.spawn([docker, ...args], {
 		cwd: repoRoot,
 		stdout: "inherit",
@@ -68,10 +72,20 @@ async function build(): Promise<void> {
 	});
 	const exitCode = await subprocess.exited;
 	if (exitCode !== 0) {
-		throw new Error(
-			`Docker AdvantageScope export failed with exit ${exitCode}.`,
-		);
+		throw new Error(`Docker ${label} export failed with exit ${exitCode}.`);
 	}
+}
+
+async function build(): Promise<void> {
+	await checkAscopeSourceVersion();
+	const releaseTag = Bun.env.ASCOPE_RELEASE_TAG?.trim();
+	await exportDockerTarget(
+		"ascope-dist",
+		distDir,
+		"AdvantageScope Lite",
+		releaseTag ? ["--build-arg", `ASCOPE_RELEASE_TAG=${releaseTag}`] : [],
+	);
+	await exportDockerTarget("bline-dist", blineDistDir, "BLine editor");
 	await fetchPathPlannerDist({
 		optional: true,
 		distDir: resolve(launcherDir, "dist"),

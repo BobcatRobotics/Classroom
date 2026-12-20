@@ -13,6 +13,115 @@ import {
 } from "./helpers";
 
 describe("idle lifecycle and admin controls", () => {
+	test("admins can manually complete a catalog lesson for a student", async () => {
+		await withApp(async (app) => {
+			const adminCookie = cookieFrom(
+				await login(app, "coach", { role: "admin" }),
+			);
+			const studentCookie = cookieFrom(await login(app, "alice"));
+			const workspace = workspaceBySlug(app, "alice");
+			const url = "http://localhost/admin/lesson-completions/manual";
+			const request = (cookie: string, moduleId = "robot-starter") =>
+				app.fetch(
+					new Request(url, {
+						method: "POST",
+						headers: { cookie, "content-type": "application/json" },
+						body: JSON.stringify({
+							studentId: workspace.user_id,
+							moduleId,
+							reason: "  Mentor verified  ",
+						}),
+					}),
+				);
+
+			const options = await app.fetch(
+				new Request(
+					"http://localhost/admin/lesson-completions/manual-options",
+					{ headers: { cookie: adminCookie } },
+				),
+			);
+			const optionsBody = (await options.json()) as {
+				users: Array<{ id: string }>;
+				lessons: Array<{ module_id: string }>;
+			};
+			expect(
+				optionsBody.users.some((user) => user.id === workspace.user_id),
+			).toBe(true);
+			expect(optionsBody.lessons.map((lesson) => lesson.module_id)).toEqual([
+				"hello-world",
+				"robot-starter",
+			]);
+			expect((await request(studentCookie)).status).toBe(403);
+			expect((await request(adminCookie, "missing")).status).toBe(404);
+			const response = await request(adminCookie);
+			expect(response.status).toBe(201);
+			const { completedAt } = (await response.json()) as {
+				completedAt: string;
+			};
+			expect(Number.isNaN(Date.parse(completedAt))).toBe(false);
+			expect((await request(adminCookie)).status).toBe(409);
+
+			app.storage.db
+				.query(
+					"UPDATE workspaces SET current_module = 'robot-starter', current_module_kind = 'robot' WHERE id = ?",
+				)
+				.run(workspace.id);
+			const status = await app.fetch(
+				new Request("http://localhost/u/alice/api/completion/status", {
+					headers: { cookie: studentCookie },
+				}),
+			);
+			expect(await status.json()).toMatchObject({
+				completion: {
+					completedAt,
+					source: "manual",
+					reason: "Mentor verified",
+				},
+			});
+			const report = await app.fetch(
+				new Request("http://localhost/admin/lesson-completions", {
+					headers: { cookie: adminCookie },
+				}),
+			);
+			expect(await report.json()).toMatchObject({
+				rows: [
+					{
+						source: "manual",
+						manual_reason: "Mentor verified",
+						build_succeeded: null,
+						test_passed: null,
+						tests_total: null,
+					},
+				],
+			});
+			expect(
+				app.storage.db
+					.query(
+						"SELECT action FROM audit_log WHERE action = 'lesson.complete-manually'",
+					)
+					.all(),
+			).toHaveLength(1);
+			expect((await request(adminCookie, "hello-world")).status).toBe(201);
+			app.storage.db
+				.query(
+					"UPDATE workspaces SET current_module = 'hello-world', current_module_kind = 'plain-java' WHERE id = ?",
+				)
+				.run(workspace.id);
+			const plainStatus = await app.fetch(
+				new Request("http://localhost/u/alice/api/completion/status", {
+					headers: { cookie: studentCookie },
+				}),
+			);
+			expect(await plainStatus.json()).toMatchObject({
+				completion: {
+					moduleId: "hello-world",
+					source: "manual",
+					reason: "Mentor verified",
+				},
+			});
+		});
+	});
+
 	test("heartbeat touches container lease activity", async () => {
 		const fakeDocker = createFakeDocker();
 		await withApp(
@@ -109,7 +218,7 @@ describe("idle lifecycle and admin controls", () => {
 		);
 	});
 
-	test("completion report distinguishes browser and desktop entries", async () => {
+	test("completion report does not duplicate a lesson across browser and desktop", async () => {
 		await withApp(async (app) => {
 			const adminResponse = await login(app, "coach", { role: "admin" });
 			const cookie = cookieFrom(adminResponse);
@@ -161,19 +270,12 @@ describe("idle lifecycle and admin controls", () => {
 					log_url: string | null;
 				}>;
 			};
-			expect(body.rows).toHaveLength(2);
+			expect(body.rows).toHaveLength(1);
 			expect(body.rows).toContainEqual(
 				expect.objectContaining({
 					source: "browser",
 					run_job_id: run.id,
 					log_url: `/admin/run-logs/${run.id}`,
-				}),
-			);
-			expect(body.rows).toContainEqual(
-				expect.objectContaining({
-					source: "desktop",
-					run_job_id: null,
-					log_url: null,
 				}),
 			);
 		});

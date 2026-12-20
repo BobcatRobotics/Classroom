@@ -148,6 +148,18 @@ bun run users:demote coach@frcteam.org
 Admins can also promote and demote users from the admin panel in the browser.
 The system prevents demoting the last remaining admin.
 
+### Marking a lesson complete
+
+In **Admin > Lesson Completion Report**, select a student and catalog lesson
+under **Mark a lesson complete manually**. Add an optional reason and select
+**Mark complete**. The reason is visible to the student in their Projects menu.
+The report records the manual source and reason, without claiming a build or
+tests passed, and the action is recorded in the audit log. Existing completions
+cannot be overwritten or revoked.
+
+The student sees the completion date and time in the Projects menu. On desktop,
+the manual completion is downloaded after sign-in and retried while online.
+
 ---
 
 ## Container concurrency cap

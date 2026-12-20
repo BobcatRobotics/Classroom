@@ -180,10 +180,16 @@ describe("GET /u/:slug/api/completion/status", () => {
 						}),
 					);
 					expect(response.status).toBe(200);
-					return (await response.json()) as { eligible: boolean };
+					return (await response.json()) as {
+						eligible: boolean;
+						completion: { completedAt: string } | null;
+					};
 				};
 
-				expect(await getStatus()).toMatchObject({ eligible: false });
+				expect(await getStatus()).toMatchObject({
+					eligible: false,
+					completion: null,
+				});
 
 				const run = app.storage.createRunJob({
 					workspaceId: workspace.id as never,
@@ -225,7 +231,7 @@ describe("GET /u/:slug/api/completion/status", () => {
 		);
 	});
 
-	test("records each eligible mark as a separate completion", async () => {
+	test("persists one completion and returns it for repeated marks", async () => {
 		const docker = createFakeDocker();
 		await withApp(
 			async (app) => {
@@ -268,17 +274,60 @@ describe("GET /u/:slug/api/completion/status", () => {
 				const firstBody = (await first.json()) as {
 					completion: { id: string; completedAt: string };
 				};
+				const laterFailedRun = app.storage.createRunJob({
+					workspaceId: workspace.id as never,
+					moduleId: "robot-starter",
+					logPath: "/tmp/robot-starter-later.log",
+				});
+				app.storage.updateRunJob({
+					id: laterFailedRun.id,
+					state: "failed",
+					started: true,
+				});
+				app.storage.setRunTestResults(laterFailedRun.id, {
+					total: 1,
+					passed: 0,
+					failed: 1,
+					skipped: 0,
+				});
 				const second = await mark();
 				const secondBody = (await second.json()) as {
 					completion: { id: string; completedAt: string };
 				};
 				expect(first.status).toBe(200);
 				expect(second.status).toBe(200);
-				expect(secondBody.completion.id).not.toBe(firstBody.completion.id);
-				expect(
-					secondBody.completion.completedAt > firstBody.completion.completedAt,
-				).toBe(true);
-				expect(app.storage.listPendingLessonCompletionSync()).toHaveLength(2);
+				expect(secondBody.completion).toEqual(firstBody.completion);
+				expect(app.storage.listPendingLessonCompletionSync()).toHaveLength(1);
+
+				const status = await app.fetch(
+					new Request("http://localhost/u/alice/api/completion/status", {
+						headers: { cookie },
+					}),
+				);
+				expect(await status.json()).toMatchObject({
+					eligible: false,
+					completion: firstBody.completion,
+				});
+
+				app.storage.setCurrentModule(
+					workspace.id as never,
+					"hello-world",
+					"plain-java",
+				);
+				app.storage.setCurrentModule(
+					workspace.id as never,
+					"robot-starter",
+					"robot",
+				);
+				const afterProjectSwitch = await app.fetch(
+					new Request("http://localhost/u/alice/api/completion/status", {
+						headers: { cookie },
+					}),
+				);
+				expect(await afterProjectSwitch.json()).toMatchObject({
+					eligible: false,
+					completion: firstBody.completion,
+				});
 			},
 			{ dockerRunner: docker.runner },
 		);

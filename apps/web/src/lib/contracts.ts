@@ -18,6 +18,7 @@ export type {
 	LessonCompletionStatusResponse,
 	LessonModule,
 	LessonModuleKind,
+	OpMode,
 	PreviewDocument,
 	PreviewDocumentsResponse,
 	RunServerMessage,

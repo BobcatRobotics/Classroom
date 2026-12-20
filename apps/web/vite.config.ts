@@ -23,9 +23,10 @@ export default defineConfig({
 			"/metrics": controlPlane,
 			"/scope": controlPlane,
 			"/pathplanner": controlPlane,
+			"/bline": controlPlane,
 			"/coderunner-icon.png": controlPlane,
 			"/favicon.ico": controlPlane,
-			"^/admin/(assets|allowlist|audit-log|users|containers|workspaces|config|status)(/.*)?$":
+			"^/admin/(assets|allowlist|audit-log|users|containers|workspaces|config|status|lesson-completions)(/.*)?$":
 				proxyOpts,
 			"^/u/[^/]+/(api|ws|sim|vscode|assets|coderunner-icon\\.png|favicon\\.ico)(/.*)?$":
 				proxyOpts,

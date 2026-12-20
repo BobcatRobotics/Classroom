@@ -30,6 +30,8 @@ copyright notice and permission notice are included. It comes with no warranty.
 | --- | --- | --- |
 | [AdvantageScope](https://github.com/Mechanical-Advantage/AdvantageScope) (**modified**) | BSD-3-Clause | Telemetry view, compiled into the control image |
 | [PathPlanner](https://github.com/mjansen4857/pathplanner) (**modified**) | MIT | Path and auto editor, bundled into the control image |
+| [BLine-Web](https://github.com/edanliahovetsky/BLine-Web) (**modified**) | BSD-3-Clause | Path editor, built into the control image |
+| [BLine-Lib](https://github.com/edanliahovetsky/BLine-Lib) | BSD-3-Clause | Robot-side path follower, used by the BLine Paths lesson |
 | [VSCodium](https://github.com/VSCodium/vscodium) / Code – OSS (**modified**) | MIT | The editor (`reh-web` build), base of the workspace image |
 | [linuxserver/vscodium-web](https://github.com/linuxserver/docker-vscodium-web) image | GPL-3.0 | Workspace base image, unmodified |
 | [Eclipse Temurin JDK 25 and 21](https://adoptium.net/) | GPL-2.0 with Classpath Exception | Project/simulation and JDT LS runtimes in the workspace image |
@@ -58,6 +60,11 @@ and injects an NT4 endpoint so the telemetry view can run embedded in the CodeRu
 CodeRunner also redistributes a **modified** PathPlanner web build. The
 [`mathewdunne/pathplanner-web`](https://github.com/mathewdunne/pathplanner-web)
 fork adds CodeRunner's browser file-sync interface and embedded entry point.
+
+CodeRunner also redistributes a **modified** build of the BLine path editor. The patches in
+[`patches/bline/`](https://github.com/mathewdunne/CodeRunner/tree/main/patches/bline)
+make it save the project's `src/main/deploy/autos` files through CodeRunner instead of
+browser storage.
 
 The workspace image also ships a **modified** VSCodium build: it rewrites one stale VS Code
 revision string in the editor's webview configuration so extension webviews can load their

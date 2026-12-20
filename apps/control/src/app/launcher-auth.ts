@@ -62,12 +62,40 @@ function launcherIdentityForTicket(
 	if (!BASE64URL_32_BYTE_PATTERN.test(runtimeTicket)) return null;
 	const grant = storage.db
 		.query(
-			"SELECT user_id FROM launcher_runtime_grants WHERE token_hash = ? AND expires_at > ?",
+			"SELECT user_id, expires_at, idle_expires_at, absolute_expires_at FROM launcher_runtime_grants WHERE token_hash = ?",
 		)
-		.get(sha256Base64Url(runtimeTicket), new Date().toISOString()) as {
+		.get(sha256Base64Url(runtimeTicket)) as {
 		user_id: string;
+		expires_at: string;
+		idle_expires_at: string | null;
+		absolute_expires_at: string | null;
 	} | null;
 	if (!grant || storage.isAccountDisabled(grant.user_id)) return null;
+	const now = Date.now();
+	const idleExpiresAt =
+		grant.idle_expires_at ?? new Date(now + 30 * 60 * 1000).toISOString();
+	const absoluteExpiresAt =
+		grant.absolute_expires_at ??
+		new Date(now + 8 * 60 * 60 * 1000).toISOString();
+	if (
+		Date.parse(grant.expires_at) <= now ||
+		Date.parse(idleExpiresAt) <= now ||
+		Date.parse(absoluteExpiresAt) <= now
+	) {
+		storage.db
+			.query("DELETE FROM launcher_runtime_grants WHERE token_hash = ?")
+			.run(sha256Base64Url(runtimeTicket));
+		return null;
+	}
+	storage.db
+		.query(
+			"UPDATE launcher_runtime_grants SET idle_expires_at = ?, absolute_expires_at = COALESCE(absolute_expires_at, ?) WHERE token_hash = ?",
+		)
+		.run(
+			new Date(now + 30 * 60 * 1000).toISOString(),
+			absoluteExpiresAt,
+			sha256Base64Url(runtimeTicket),
+		);
 	const githubAccount = storage.db
 		.query(
 			"SELECT 1 FROM account WHERE userId = ? AND providerId = 'github' LIMIT 1",
@@ -75,10 +103,13 @@ function launcherIdentityForTicket(
 		.get(grant.user_id);
 	if (!githubAccount) return null;
 	const user = storage.db
-		.query("SELECT id, name, email, image, role FROM user WHERE id = ?")
+		.query(
+			"SELECT id, name, rosterName, email, image, role FROM user WHERE id = ?",
+		)
 		.get(grant.user_id) as {
 		id: string;
 		name: string;
+		rosterName: string | null;
 		email: string;
 		image: string | null;
 		role: string | null;
@@ -86,7 +117,7 @@ function launcherIdentityForTicket(
 	if (!user) return null;
 	const identity = launcherIdentitySchema.safeParse({
 		userId: user.id,
-		displayName: user.name,
+		displayName: user.rosterName?.trim() || user.name,
 		email: user.email,
 		avatarUrl: user.image,
 		role: user.role === "admin" ? "admin" : "student",
@@ -240,11 +271,18 @@ export async function handleLauncherAuthRoute(
 		const expiresAt = new Date(
 			Date.now() + storage.config.desktopLaunchGrantTtlMs,
 		).toISOString();
+		const now = Date.now();
 		storage.db
 			.query(
-				"INSERT INTO launcher_runtime_grants (token_hash, user_id, expires_at) VALUES (?, ?, ?)",
+				"INSERT INTO launcher_runtime_grants (token_hash, user_id, expires_at, idle_expires_at, absolute_expires_at) VALUES (?, ?, ?, ?, ?)",
 			)
-			.run(sha256Base64Url(runtimeTicket), record.user_id, expiresAt);
+			.run(
+				sha256Base64Url(runtimeTicket),
+				record.user_id,
+				expiresAt,
+				new Date(now + 30 * 60 * 1000).toISOString(),
+				new Date(now + 8 * 60 * 60 * 1000).toISOString(),
+			);
 		return jsonResponse(
 			{ ok: true, runtimeTicket },
 			{ headers: { "Cache-Control": "no-store" } },
@@ -300,6 +338,30 @@ export async function handleLauncherAuthRoute(
 				catalogRepo: storage.config.catalogRepo,
 				catalogBranch: hasRemoteCatalog ? storage.config.catalogBranch : null,
 			},
+			{ headers: { "Cache-Control": "no-store" } },
+		);
+	}
+
+	if (
+		url.pathname === "/api/launcher/lesson-completions" &&
+		request.method === "GET"
+	) {
+		const authorization = request.headers.get("authorization") ?? "";
+		const match = /^Bearer\s+([A-Za-z0-9_-]{43})$/u.exec(authorization);
+		const identity = match
+			? launcherIdentityForTicket(storage, match[1] ?? "")
+			: null;
+		if (!identity) return invalidLaunchGrant();
+		const completions = storage.db
+			.query(
+				`SELECT id, module_id AS moduleId, lesson_title AS lessonTitle,
+				 completed_at AS completedAt, manual_reason AS reason
+				 FROM lesson_completions WHERE student_id = ? AND source = 'manual'
+				 ORDER BY completed_at, id`,
+			)
+			.all(identity.userId);
+		return jsonResponse(
+			{ ok: true, userId: identity.userId, completions },
 			{ headers: { "Cache-Control": "no-store" } },
 		);
 	}

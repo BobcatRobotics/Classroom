@@ -11,8 +11,10 @@ import {
 import { dirname, relative, resolve, sep } from "node:path";
 import {
 	DEPLOY_FILES_READ_ROOTS,
-	DEPLOY_FILES_WRITE_ROOT,
+	DEPLOY_FILES_SNAPSHOT_ROOTS,
+	DEPLOY_FILES_WRITE_ROOTS,
 	type DeployFile,
+	type DeployFilesSnapshotRoot,
 	deployFilePathSchema,
 } from "@frc-coderunner/contracts";
 import { getLogger } from "../logging";
@@ -22,9 +24,9 @@ import { jsonResponse } from "./responses";
 const log = getLogger("deploy-files");
 
 /**
- * Per-file ceiling for reads and writes. PathPlanner files are small JSON
- * (paths/autos are a few KB, navgrid a few hundred KB); anything bigger is
- * not ours to sync.
+ * Per-file ceiling for reads and writes. PathPlanner and BLine files are small
+ * JSON (paths/autos are a few KB, navgrid a few hundred KB); anything bigger
+ * is not ours to sync.
  */
 const MAX_DEPLOY_FILE_BYTES = 5 * 1024 * 1024;
 
@@ -38,6 +40,9 @@ const MAX_DEPLOY_SNAPSHOT_BYTES = 25 * 1024 * 1024;
 const MAX_DEPLOY_SNAPSHOT_FILES = 2000;
 
 const INVALID_PATH_ERROR = { error: "Invalid deploy file path." } as const;
+const NOT_WRITABLE_ERROR = {
+	error: "Only files under the PathPlanner or BLine deploy dirs are writable.",
+} as const;
 
 type DeployWorkspace = { project_path: string };
 
@@ -54,7 +59,11 @@ export function parseDeployFilePath(rawSuffix: string): string | null {
 }
 
 function isWritableDeployPath(path: string): boolean {
-	return path.startsWith(`${DEPLOY_FILES_WRITE_ROOT}/`);
+	return DEPLOY_FILES_WRITE_ROOTS.some((root) => path.startsWith(`${root}/`));
+}
+
+function isSnapshotRoot(root: string): root is DeployFilesSnapshotRoot {
+	return (DEPLOY_FILES_SNAPSHOT_ROOTS as readonly string[]).includes(root);
 }
 
 /** Resolve a validated relative path inside the project, or null on escape. */
@@ -213,25 +222,44 @@ async function collectFiles(
 	}
 }
 
+/**
+ * Without `root` this is PathPlanner's snapshot (its own dir plus read-only
+ * choreo). A client that owns another root, such as BLine's autos folder, asks
+ * for just that one so it never receives, or has to filter out, another
+ * tool's files.
+ */
 export async function deployFilesSnapshotResponse(
 	workspace: DeployWorkspace,
+	root: string | null = null,
 ): Promise<Response> {
+	if (root !== null && !isSnapshotRoot(root)) {
+		return jsonResponse(
+			{ error: "Unknown deploy files root." },
+			{ status: 400 },
+		);
+	}
+	const roots: readonly string[] =
+		root === null ? DEPLOY_FILES_READ_ROOTS : [root];
 	const files: DeployFile[] = [];
 	const budget: SnapshotBudget = {
 		totalBytes: 0,
 		fileCount: 0,
 		truncated: false,
 	};
-	for (const root of DEPLOY_FILES_READ_ROOTS) {
-		const rootDir = resolve(workspace.project_path, root);
-		await collectFiles(rootDir, rootDir, root, files, budget);
+	for (const rootPath of roots) {
+		const rootDir = resolve(workspace.project_path, rootPath);
+		await collectFiles(rootDir, rootDir, rootPath, files, budget);
 	}
 	if (budget.truncated) {
 		log.warn("deploy-files snapshot truncated by aggregate cap", {
 			projectPath: workspace.project_path,
 		});
 	}
-	return jsonResponse({ ok: true, files });
+	return jsonResponse({
+		ok: true,
+		files,
+		...(budget.truncated ? { truncated: true } : {}),
+	});
 }
 
 export async function deployFileWriteResponse(
@@ -240,10 +268,7 @@ export async function deployFileWriteResponse(
 	request: Request,
 ): Promise<Response> {
 	if (!isWritableDeployPath(path)) {
-		return jsonResponse(
-			{ error: "Only files under the PathPlanner deploy dir are writable." },
-			{ status: 403 },
-		);
+		return jsonResponse(NOT_WRITABLE_ERROR, { status: 403 });
 	}
 	const body = await request.text();
 	if (Buffer.byteLength(body, "utf8") > MAX_DEPLOY_FILE_BYTES) {
@@ -315,10 +340,7 @@ export async function deployFileDeleteResponse(
 	path: string,
 ): Promise<Response> {
 	if (!isWritableDeployPath(path)) {
-		return jsonResponse(
-			{ error: "Only files under the PathPlanner deploy dir are writable." },
-			{ status: 403 },
-		);
+		return jsonResponse(NOT_WRITABLE_ERROR, { status: 403 });
 	}
 	const target = resolveInProject(workspace, path);
 	if (!target) {

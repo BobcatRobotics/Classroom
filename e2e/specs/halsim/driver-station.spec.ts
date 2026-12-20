@@ -1,13 +1,26 @@
 /**
- * T17.x — Driver Station enable/disable/mode payload shape.
- * Anchor: commit d111f70 (wrong payload shape).
- *
- * HTTP-driven: bypasses UI by PATCHing the /driver-station endpoint directly.
- * UI-driven coverage is added once the DS components carry data-testids.
+ * Driver Station payload shape and OpMode selection through the built-in UI.
  */
 import { expect, test } from "../../fixtures/app";
 import { cookieHeader, loginAs } from "../../fixtures/auth";
-import { seedRuntimeRunning } from "../../fixtures/runtime";
+import {
+	seedRuntimeRunning,
+	seedWorkspaceProject,
+} from "../../fixtures/runtime";
+import { WorkspacePage } from "../../page-objects/workspace.po";
+
+type HalsimFrame = {
+	type?: unknown;
+	data?: Record<string, unknown>;
+};
+
+function receivedOpModeIds(frames: unknown[]): unknown[] {
+	return frames.flatMap((frame) => {
+		if (typeof frame !== "object" || frame === null) return [];
+		const { data } = frame as HalsimFrame;
+		return data && ">opMode" in data ? [data[">opMode"]] : [];
+	});
+}
 
 test("PATCH /driver-station with {enabled:true} updates state and forwards to HALSim", async ({
 	page,
@@ -117,4 +130,85 @@ test("PATCH /driver-station rejects empty patch (schema requires at least one fi
 		}),
 	);
 	expect(resp.status).toBe(400);
+});
+
+test("selecting Auto, Teleop, and Utility OpModes sends their exact IDs", async ({
+	page,
+	app,
+	runtime,
+	fakeVscode,
+	fakeHalsim,
+}) => {
+	const session = await loginAs(page, app, { name: "OpMode User" });
+	const workspace = app.storage.findWorkspaceBySlug(
+		session.user.slug as never,
+	)!;
+	await seedWorkspaceProject(workspace.project_path);
+	seedRuntimeRunning({
+		runtime,
+		workspaceId: workspace.id,
+		fakeVscode,
+		fakeHalsim,
+	});
+
+	const wsp = new WorkspacePage(page, session.user.slug);
+	await wsp.goto();
+	await expect(page.getByTestId("ds-status")).toHaveAttribute(
+		"data-run-status",
+		/idle|stopped/,
+	);
+	await wsp.startRun();
+	await expect(page.getByTestId("ds-status")).toHaveAttribute(
+		"data-run-status",
+		"running",
+	);
+	await expect.poll(() => fakeHalsim.connections()).toBeGreaterThan(0);
+
+	const opModes = [
+		{
+			id: "900719925474099312345",
+			name: "Autonomous Routine",
+			group: "Autonomous",
+			description: "Drive autonomous",
+			robotMode: 1,
+		},
+		{
+			id: "900719925474099312346",
+			name: "Teleop Drive",
+			group: "Drive",
+			description: "Drive teleop",
+			robotMode: 2,
+		},
+		{
+			id: "900719925474099312347",
+			name: "Mechanism Check",
+			group: "Utility",
+			description: "Check mechanisms",
+			robotMode: 3,
+		},
+	];
+	fakeHalsim.pushFrame({
+		type: "DriverStation",
+		device: "",
+		data: { "<opModes": opModes },
+	});
+
+	const selector = page.getByTestId("ds-opmode-select");
+	await expect(selector.locator("optgroup")).toHaveCount(3);
+
+	for (const opMode of opModes) {
+		await selector.selectOption(opMode.id);
+		await expect
+			.poll(() => receivedOpModeIds(fakeHalsim.receivedFrames()))
+			.toContain(opMode.id);
+		await expect
+			.poll(() =>
+				fakeHalsim.receivedFrames().some((frame) => {
+					if (typeof frame !== "object" || frame === null) return false;
+					const { data } = frame as HalsimFrame;
+					return data?.[">robotMode"] === opMode.robotMode;
+				}),
+			)
+			.toBe(true);
+	}
 });

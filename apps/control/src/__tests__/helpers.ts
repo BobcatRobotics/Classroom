@@ -177,6 +177,31 @@ document.body.dataset.fakePathplannerLoads = String(loads);
 	return pathplannerDistDir;
 }
 
+export async function createBLineDist(root: string): Promise<string> {
+	const blineDistDir = join(root, "bline-dist");
+	await mkdir(join(blineDistDir, "assets"), { recursive: true });
+	await writeFile(
+		join(blineDistDir, "index.html"),
+		'<!doctype html><html><head><script type="module" src="/bline/assets/app.js"></script></head><body data-fake-bline-ready="true">BLine test dist</body></html>',
+		"utf8",
+	);
+	// Loads are counted in sessionStorage (shared with the parent page, same
+	// origin) so specs can prove the iframe reloaded after a project swap.
+	await writeFile(
+		join(blineDistDir, "assets", "app.js"),
+		`const key = "e2e:bline-loads";
+let loads = 1;
+try {
+	loads = Number(sessionStorage.getItem(key) ?? "0") + 1;
+	sessionStorage.setItem(key, String(loads));
+} catch {}
+document.body.dataset.fakeBlineLoads = String(loads);
+`,
+		"utf8",
+	);
+	return blineDistDir;
+}
+
 export async function withApp<T>(
 	fn: (app: ControlApp, root: string) => Promise<T>,
 	options: Partial<ControlAppOptions> = {},
@@ -186,12 +211,14 @@ export async function withApp<T>(
 	const webDistDir = await createWebDist(root);
 	const advantageScopeDistDir = await createAdvantageScopeDist(root);
 	const pathplannerDistDir = await createPathPlannerDist(root);
+	const blineDistDir = await createBLineDist(root);
 	const app = await createApp({
 		dataDir: join(root, "data"),
 		catalogDir,
 		webDistDir,
 		advantageScopeDistDir,
 		pathplannerDistDir,
+		blineDistDir,
 		sessionSecret: "test-session-secret",
 		baseUrl: "http://localhost:4000",
 		idleStopMinutes: 30,

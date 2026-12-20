@@ -92,22 +92,14 @@ index b88f28dd..4d8d2a5c 100644
      if (rttWs) {
        this.rttWs = ws;
 diff --git a/src/main/lite/main.ts b/src/main/lite/main.ts
-index fab596f5..4d041f10 100644
 --- a/src/main/lite/main.ts
 +++ b/src/main/lite/main.ts
-@@ -13,7 +13,7 @@ import { ensureThemeContrast } from "../../shared/Colors";
- import { HubState } from "../../shared/HubState";
- import LineGraphFilter from "../../shared/LineGraphFilter";
- import NamedMessage from "../../shared/NamedMessage";
--import {
-+import Preferences, {
-   DEFAULT_PREFS,
-   DEFAULT_PREFS_LITEDS,
-   getLiveModeName,
-@@ -48,6 +48,105 @@ let popupMenu = new TinyPopupMenu();
+@@ -74,7 +74,107 @@ let popupMenu = new TinyPopupMenu();
  let assetsPromise: Promise<AdvantageScopeAssets>;
  let downloadInterval: number | null = null;
  let popupRequiresForceClose = false;
+ let isReloading = false;
++
 +let frcSimStartLivePending = false;
 +let frcSimEndpointTimeoutId: number | null = null;
 +let frcSimPendingPrefs: Preferences | null = null;
@@ -208,8 +200,8 @@ index fab596f5..4d041f10 100644
 +
 +installFrcSimEndpointHandshake();
  
- /**
-  * Open a new popup menu
+ // Set up locale
+ function getLocale(prefs: Preferences | null = null): string {
 @@ -267,7 +366,13 @@ async function initHub() {
    let prefs = DISTRIBUTION === Distribution.LiteDS ? DEFAULT_PREFS_LITEDS : DEFAULT_PREFS;
    let prefsRaw = localStorage.getItem(LocalStorageKeys.PREFS);

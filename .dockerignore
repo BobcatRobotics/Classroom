@@ -2,12 +2,13 @@
 #   containers/code/Dockerfile    needs containers/code/, catalog/
 #   containers/control/Dockerfile needs package.json, bun.lock, tsconfig*,
 #     apps/, packages/, scripts/, catalog/, vendor/, patches/, and the
-#     submodule gitdir .git/modules/vendor/AdvantageScope (for the
-#     AdvantageScope patch/symlink steps).
+#     submodule gitdirs .git/modules/vendor/AdvantageScope and
+#     .git/modules/vendor/BLine-Web (for the patch/symlink steps).
 
-# Git metadata, except the AdvantageScope submodule gitdir.
+# Git metadata, except the AdvantageScope and BLine-Web submodule gitdirs.
 .git
 !.git/modules/vendor/AdvantageScope
+!.git/modules/vendor/BLine-Web
 
 # Dependencies and build outputs (regenerated inside the build stages).
 node_modules

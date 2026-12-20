@@ -14,6 +14,7 @@ const { createHash, randomBytes } = require("node:crypto");
 const { createServer } = require("node:http");
 const { homedir } = require("node:os");
 const { join } = require("node:path");
+const { createApplicationMenuTemplate } = require("./application-menu.cjs");
 
 const appTitle = `CodeRunner v${app.getVersion()}`;
 const hasSingleInstance = app.requestSingleInstanceLock();
@@ -26,6 +27,7 @@ let runtimeProcess = null;
 let quitting = false;
 let runtimeUrl = null;
 let activeLaunchTicket = null;
+let logoutInProgress = false;
 const recentOutput = [];
 
 const runtimeDirectory = app.isPackaged
@@ -60,6 +62,7 @@ function runtimeEnvironment() {
 		FRC_WEB_DIST_DIR: join(runtimeDirectory, "web"),
 		FRC_ASCOPE_DIST_DIR: join(runtimeDirectory, "advantagescope"),
 		FRC_PATHPLANNER_DIST_DIR: join(runtimeDirectory, "pathplanner"),
+		FRC_BLINE_DIST_DIR: join(runtimeDirectory, "bline"),
 		CODERUNNER_CENTRAL_URL:
 			process.env.CODERUNNER_CENTRAL_URL || defaultCentralUrl,
 		LESSONS_CATALOG_DIR: join(runtimeDirectory, "catalog"),
@@ -149,6 +152,23 @@ async function cacheLaunchGrant(centralOrigin, runtimeTicket) {
 		await rm(temporaryPath, { force: true });
 		throw error;
 	}
+}
+
+async function logoutDesktop() {
+	if (logoutInProgress) return;
+	logoutInProgress = true;
+	activeLaunchTicket = null;
+	await clearCachedLaunchGrant();
+	if (runtimeProcess) {
+		const processToStop = runtimeProcess;
+		runtimeProcess = null;
+		processToStop.kill(process.platform === "win32" ? "SIGTERM" : "SIGTERM");
+	}
+	if (mainWindow && !mainWindow.isDestroyed()) {
+		void mainWindow.loadURL(progressPage());
+	}
+	await startAfterAuthorization();
+	logoutInProgress = false;
 }
 
 async function validateLaunchGrant(centralOrigin, runtimeTicket) {
@@ -356,6 +376,17 @@ function createWindow() {
 		}
 	});
 	mainWindow.on("ready-to-show", () => mainWindow?.show());
+	mainWindow.webContents.on("did-navigate", (_event, url) => {
+		try {
+			const navigated = new URL(url);
+			if (
+				navigated.pathname === "/login" &&
+				navigated.searchParams.get("logout") === "1"
+			) {
+				void logoutDesktop();
+			}
+		} catch {}
+	});
 	mainWindow.on("closed", () => {
 		mainWindow = null;
 		app.quit();
@@ -519,15 +550,11 @@ function startRuntime() {
 function installApplicationMenu() {
 	Menu.setApplicationMenu(
 		Menu.buildFromTemplate([
-			{
-				label: appTitle,
-				submenu: [
-					{ label: "Repair runtime", click: () => void repairRuntime() },
-					{ label: "Collect diagnostics", click: () => void showDiagnostics() },
-					{ type: "separator" },
-					{ role: "quit", label: "Quit CodeRunner" },
-				],
-			},
+			...createApplicationMenuTemplate({
+				appTitle,
+				onRepairRuntime: () => void repairRuntime(),
+				onCollectDiagnostics: () => void showDiagnostics(),
+			}),
 		]),
 	);
 }

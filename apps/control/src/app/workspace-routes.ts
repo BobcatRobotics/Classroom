@@ -4,6 +4,7 @@ import {
 	driverStationPatchSchema,
 	importRequestSchema,
 	lessonLoadRequestSchema,
+	rosterNameRequestSchema,
 	type SimRunCommandResponse,
 	simRunCommandRequestSchema,
 	type UserId,
@@ -123,6 +124,10 @@ export async function handleWorkspaceRoute(
 		catalogSource,
 		upstreamFetch,
 	} = ctx;
+	const canEditRosterName =
+		!storage.config.demo &&
+		!storage.config.localIdentity &&
+		!storage.config.centralRuntimeTicket;
 	const slug = workspaceMatch[1] ?? "";
 	const suffix = workspaceMatch[2] ?? "";
 	if (suffix === "") {
@@ -310,10 +315,45 @@ export async function handleWorkspaceRoute(
 		}
 		return jsonResponse(
 			sessionResponse(auth, {
+				canEditRosterName,
 				demo: storage.config.demo && !storage.config.localIdentity,
 				projectEmpty,
+				runtime: {
+					kind: storage.config.runtimeKind,
+					version: storage.config.runtimeVersion,
+				},
 			}),
 		);
+	}
+
+	if (suffix === "/api/profile" && request.method === "PATCH") {
+		if (!canEditRosterName) {
+			return jsonResponse(
+				{ error: "Roster names can only be edited on the central server." },
+				{ status: 403 },
+			);
+		}
+
+		let body: unknown;
+		try {
+			body = await request.json();
+		} catch {
+			return jsonResponse({ error: "Invalid JSON body." }, { status: 400 });
+		}
+		const parsed = rosterNameRequestSchema.safeParse(body);
+		if (!parsed.success) {
+			return jsonResponse(
+				{ error: parsed.error.issues[0]?.message ?? "Invalid roster name." },
+				{ status: 400 },
+			);
+		}
+
+		storage.setRosterName(auth.user.id, parsed.data.rosterName);
+		return jsonResponse({
+			ok: true,
+			rosterName: parsed.data.rosterName,
+			displayName: parsed.data.rosterName ?? auth.user.name,
+		});
 	}
 
 	if (suffix === "/api/containers/status" && request.method === "GET") {
@@ -520,14 +560,40 @@ export async function handleWorkspaceRoute(
 	}
 
 	if (suffix === "/api/completion/status" && request.method === "GET") {
-		if (
-			auth.workspace.current_module === null ||
-			auth.workspace.current_module_kind !== "robot"
-		) {
+		if (auth.workspace.current_module === null) {
 			return jsonResponse({
 				ok: true,
 				eligible: false,
 				reason: "Completion is available for catalog robot lessons only.",
+				completion: null,
+				run: null,
+			});
+		}
+		const completion = storage.getLessonCompletion(
+			auth.user.id as UserId,
+			auth.workspace.current_module,
+		);
+		if (completion) {
+			return jsonResponse({
+				ok: true,
+				eligible: false,
+				reason: null,
+				completion: {
+					id: completion.id,
+					completedAt: completion.completed_at,
+					moduleId: completion.module_id,
+					source: completion.source,
+					reason: completion.manual_reason,
+				},
+				run: null,
+			});
+		}
+		if (auth.workspace.current_module_kind !== "robot") {
+			return jsonResponse({
+				ok: true,
+				eligible: false,
+				reason: "Only robot lessons can be marked complete by students.",
+				completion: null,
 				run: null,
 			});
 		}
@@ -538,6 +604,7 @@ export async function handleWorkspaceRoute(
 				ok: true,
 				eligible: false,
 				reason: "The current project is not a catalog lesson.",
+				completion: null,
 				run: null,
 			});
 		}
@@ -551,6 +618,7 @@ export async function handleWorkspaceRoute(
 			reason: run
 				? null
 				: "Start the robot and pass all tests before marking this lesson complete.",
+			completion: null,
 			run: run
 				? {
 						id: run.id,
@@ -572,6 +640,22 @@ export async function handleWorkspaceRoute(
 				{ error: "Completion is available for catalog robot lessons only." },
 				{ status: 409 },
 			);
+		}
+		const existing = storage.getLessonCompletion(
+			auth.user.id as UserId,
+			auth.workspace.current_module,
+		);
+		if (existing) {
+			return jsonResponse({
+				ok: true,
+				completion: {
+					id: existing.id,
+					completedAt: existing.completed_at,
+					moduleId: existing.module_id,
+					source: existing.source,
+					reason: existing.manual_reason,
+				},
+			});
 		}
 		try {
 			const module = await catalogSource.resolveModule(
@@ -598,6 +682,8 @@ export async function handleWorkspaceRoute(
 					id: completion.id,
 					completedAt: completion.completed_at,
 					moduleId: completion.module_id,
+					source: completion.source,
+					reason: completion.manual_reason,
 				},
 			});
 		} catch (error) {
@@ -627,9 +713,12 @@ export async function handleWorkspaceRoute(
 		);
 	}
 
-	// --- Deploy files (PathPlanner) endpoints ---
+	// --- Deploy files (PathPlanner, BLine) endpoints ---
 	if (suffix === "/api/deploy-files/snapshot" && request.method === "GET") {
-		return deployFilesSnapshotResponse(auth.workspace);
+		return deployFilesSnapshotResponse(
+			auth.workspace,
+			new URL(request.url).searchParams.get("root"),
+		);
 	}
 
 	if (suffix.startsWith("/api/deploy-files/")) {

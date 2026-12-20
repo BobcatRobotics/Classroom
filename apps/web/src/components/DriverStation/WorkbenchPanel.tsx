@@ -41,6 +41,8 @@ export function WorkbenchPanel({
 		mode: "teleop" as const,
 		eStopped: false,
 		alliance: "blue1" as const,
+		opMode: "",
+		opModes: [],
 	};
 	const halConnection = simulationStatus?.halsim.connection ?? "disconnected";
 	const canEnable = Boolean(simulationStatus?.comms.canEnable && sessionReady);
@@ -69,11 +71,26 @@ export function WorkbenchPanel({
 			<div className="row-span-3 flex min-h-0 flex-col gap-1.5 overflow-hidden rounded-lg border border-border bg-card p-1.5">
 				<ModeColumn
 					mode={driverStation.mode}
+					opMode={driverStation.opMode}
+					opModes={driverStation.opModes}
 					onSelect={(mode) =>
 						onSetDriverStation(
 							driverStation.enabled ? { enabled: false, mode } : { mode },
 						)
 					}
+					onSelectOpMode={(opMode) => {
+						const mode =
+							opMode.robotMode === 1
+								? "auto"
+								: opMode.robotMode === 3
+									? "test"
+									: "teleop";
+						onSetDriverStation(
+							driverStation.enabled
+								? { enabled: false, mode, opMode: opMode.id }
+								: { mode, opMode: opMode.id },
+						);
+					}}
 				/>
 				<AllianceToggle
 					alliance={driverStation.alliance}

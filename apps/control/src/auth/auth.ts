@@ -6,7 +6,7 @@
  * - GitHub + Google OAuth providers
  * - Custom user fields: role, slug
  * - Email allowlist enforcement via hooks
- * - 14-day session expiry with daily refresh
+ * - 30-minute idle expiry and 8-hour absolute expiry
  */
 
 import type { Database } from "bun:sqlite";
@@ -121,8 +121,8 @@ export function createAuth(
 		secret: config.sessionSecret,
 		socialProviders,
 		session: {
-			expiresIn: 14 * 24 * 60 * 60, // 14 days in seconds
-			updateAge: 24 * 60 * 60, // refresh session expiry daily
+			expiresIn: 8 * 60 * 60,
+			updateAge: 30 * 60,
 			cookieCache: {
 				enabled: true,
 				maxAge: 5 * 60, // 5 minutes
@@ -142,6 +142,11 @@ export function createAuth(
 					input: false,
 				},
 				slug: {
+					type: "string",
+					required: false,
+					input: false,
+				},
+				rosterName: {
 					type: "string",
 					required: false,
 					input: false,

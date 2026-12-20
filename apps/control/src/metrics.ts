@@ -122,6 +122,7 @@ const KNOWN_TOP_LEVEL: ReadonlySet<string> = new Set([
 	"/scope",
 	"/metrics",
 	"/pathplanner",
+	"/bline",
 ]);
 
 const KNOWN_WORKSPACE_SUFFIXES: ReadonlySet<string> = new Set([
@@ -156,6 +157,7 @@ export function templateRoute(path: string): string {
 	if (path.startsWith("/api/auth/")) return "/api/auth/*";
 	if (path.startsWith("/scope/")) return "/scope/*";
 	if (path.startsWith("/pathplanner/")) return "/pathplanner/*";
+	if (path.startsWith("/bline/")) return "/bline/*";
 	if (path.startsWith("/assets/")) return "/assets/*";
 	if (path.startsWith("/admin/")) return "/admin/*";
 

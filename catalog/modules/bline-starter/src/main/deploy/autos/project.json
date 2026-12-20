@@ -1,0 +1,40 @@
+{
+	"schema_version": 1,
+	"project_id": "bline-starter",
+	"display_name": "BLine Starter",
+	"editor_config": {
+		"gui": {
+			"robot": {
+				"length_meters": 0.82,
+				"width_meters": 0.74
+			},
+			"protrusions": {
+				"enabled": false,
+				"distance_meters": 0,
+				"side": "none",
+				"default_state": "",
+				"show_on_event_keys": [],
+				"hide_on_event_keys": []
+			}
+		},
+		"kinematic_constraints": {
+			"default_auto_velocity_velocity_safety_factor": 1,
+			"default_auto_velocity_acceleration_safety_factor": 1,
+			"default_auto_velocity_merge_tolerance_meters_per_sec": 0.3
+		}
+	},
+	"paths": [
+		{
+			"path_id": "path-f11db30a-c85f-40cf-bd0f-1d2fc64652f3",
+			"display_name": "score-to-pickup",
+			"file_name": "score-to-pickup.json"
+		},
+		{
+			"path_id": "path-025f570a-194e-4141-af36-11c4c5abec51",
+			"display_name": "start-to-score",
+			"file_name": "start-to-score.json"
+		}
+	],
+	"path_groups": [],
+	"linked_targets": []
+}

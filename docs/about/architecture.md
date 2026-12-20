@@ -86,8 +86,8 @@ The control plane is a single Bun process. Its responsibilities:
   channel, and the NetworkTables telemetry stream are reverse-proxied through
   authenticated routes scoped to the signing-in user's own workspace. A student
   cannot reach another student's container.
-- **Workspace file access.** PathPlanner uses an authenticated API to load and
-  save supported deploy files in the signed-in student's project.
+- **Workspace file access.** PathPlanner and BLine use an authenticated API to
+  load and save supported deploy files in the signed-in student's project.
 - **The Run pipeline.** When a student clicks Run, the control plane drives a
   Gradle build inside that student's container and then launches the simulated
   robot program, streaming build and program output back to the browser.
@@ -128,6 +128,22 @@ read and write `src/main/deploy/pathplanner/**`; it can also read
 These requests operate on the host-mounted project directory, so PathPlanner
 needs no service or port in the workspace container. The iframe reloads after
 a project switch to read the replacement project's files.
+
+## How BLine files flow
+
+The control plane serves the BLine editor as static files at `/bline/`. It is
+upstream's BLine-Web (a git submodule, `vendor/BLine-Web`) plus a small patch set
+(`patches/bline/`) that adds a CodeRunner mode: instead of browser storage, the
+editor reads and writes the project's `src/main/deploy/autos/` folder through the
+same signed-in `/u/<slug>/api/deploy-files/` routes PathPlanner uses. That folder
+is a second writable root next to `src/main/deploy/pathplanner/`; the editor asks
+for it with `snapshot?root=src/main/deploy/autos`, so PathPlanner's snapshot is
+unchanged. The editor keeps no data in browser storage in this mode, and it
+refuses to save over a file that changed on disk after it last read it.
+
+As with PathPlanner, no service or port is needed in the workspace container, and
+the iframe reloads after a project switch. The editor is built in the control
+image (`bun run build:bline` locally).
 
 ## How Preview reads documents
 
