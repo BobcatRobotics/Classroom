@@ -130,7 +130,7 @@ test("PathPlanner is loaded only after selecting it from the Tools menu", async 
 	await expect(po.pathplannerFrameElement()).not.toBeAttached();
 });
 
-test("a project swap reloads the PathPlanner iframe", async ({
+test("reopening PathPlanner after a project swap loads a fresh iframe", async ({
 	page,
 	app,
 	runtime,
@@ -169,7 +169,14 @@ test("a project swap reloads the PathPlanner iframe", async ({
 	});
 	await dialog.getByRole("button", { name: "Done" }).click();
 
-	// The remount keeps the same `src`, so assert on the load counter instead.
+	await expect(page.locator('[data-pane="preview"]')).toBeVisible();
+	await expect(po.pathplannerFrameElement()).not.toBeAttached();
+	await expect(
+		page.getByRole("dialog", { name: "Workspace setup in progress" }),
+	).toBeHidden({ timeout: 30_000 });
+	await selectPathPlanner(page);
+
+	// The new iframe keeps the same `src`, so assert on the load counter instead.
 	await expect
 		.poll(() => pathplannerLoads(po), { timeout: 15_000 })
 		.toBeGreaterThan(loadsBefore);

@@ -106,8 +106,8 @@ the app is online; it may take a short time for the menu to refresh.
 
 Build output and robot output appear in the **Console** tab. Use the top-bar
 **AdvantageScope**, **PathPlanner**, **BLine** and **Preview** tabs to switch the tool
-beside the editor. Preview opens by default for robot projects; switching tabs
-does not reload any of them.
+beside the editor. Preview opens by default for robot projects. BLine stays
+mounted when you switch tools, while PathPlanner reloads when reopened.
 
 Drag the dividers to resize panes. Use the caret buttons or **User menu → Layout**
 to change the layout.
@@ -124,7 +124,7 @@ PathPlanner writes to `src/main/deploy/pathplanner/**` in the current project.
 Files under `src/main/deploy/choreo/**` are visible but read-only.
 If you edit a PathPlanner file directly in VSCodium, refresh the CodeRunner page
 before looking for that change in PathPlanner. Switching or resetting the
-project reloads PathPlanner with the new project's files.
+project opens Preview; reopen PathPlanner to load the new project's files.
 
 PathPlanner robot telemetry and hot reload are not connected. Use AdvantageScope
 for simulated robot telemetry.

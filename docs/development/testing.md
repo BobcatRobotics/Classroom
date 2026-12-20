@@ -76,7 +76,7 @@ login→editor→run→telemetry→driver-station flow, including:
 - Driver Station: enable/disable payload shape, mode switching, multi-tab sync
 - Gamepad: controller selection persistence across run cycles, unplug-while-enabled safety, pre-run no-lease behavior, keyboard tile focus gating, auto-chooser refresh on restart
 - Telemetry: AdvantageScope iframe load, NT4 per-workspace isolation
-- Sim pane tools: AdvantageScope selected first, the PathPlanner iframe mounted while hidden, tab switching without unloading it, the tab choice surviving a reload, and a project swap reloading PathPlanner
+- Sim pane tools: on-demand tool selection, BLine persistence while hidden, and reopening PathPlanner after a project swap
 - Preview: Markdown and HTML delivery, refresh, project switching, console lessons, and browser isolation
 - Admin: capacity cap enforcement, audit log entries, user management
 - Public routes: health check, OpenAPI endpoint
@@ -192,9 +192,9 @@ The two tool panes are served from throwaway dists built by
 `apps/control/src/__tests__/helpers.ts` — not the real builds, so the mocked
 tier needs neither emscripten nor a PathPlanner download. The fake PathPlanner
 page counts its own loads in `sessionStorage` and publishes the count as
-`data-fake-pathplanner-loads` on `<body>`: a project swap remounts that iframe
-without changing its `src`, so the counter is the only way to observe the
-reload.
+`data-fake-pathplanner-loads` on `<body>`. A project swap opens Preview; when
+PathPlanner is selected again, the counter confirms a fresh iframe loaded
+without changing its `src`.
 
 ## Debugging helpers
 
